@@ -62,10 +62,13 @@ page_head(t($PAGES[$page][0]), 'app');
       <main class="page page-<?= h($page) ?>">
         <?php require __DIR__ . '/views/pages/' . $page . '.php'; ?>
       </main>
-      <?php if ($super): ?>
+      <?php if ($super && $page === 'settings'): ?>
       <a class="fuel" href="https://postcoral.com/fuel" target="_blank" rel="noopener">
         <span class="fuel-ic"><?= icon('coffee', 26) ?></span>
         <span class="fuel-text"><b>Fuel the next project—treat me to a coffee!</b><small dir="ltr">https://postcoral.com/fuel</small></span>
+        <span class="btn primary"><?= h(t('Support Postcoral')) ?> ↗</span>
+      </a>
+      <?php endif; ?>
         <span class="btn primary"><?= h(t('Support Postcoral')) ?> ↗</span>
       </a>
       <?php endif; ?>
