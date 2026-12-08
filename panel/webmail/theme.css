@@ -1,0 +1,42 @@
+/* Postcoral look for the SOGo login page. web-config.sh serves a copy of this
+   file with the app name filled in. Only the login page is changed. */
+main[ng-controller^="LoginController"]{background:radial-gradient(760px 520px at 90% 0%,#FFD8CD 0,rgba(255,216,205,0) 62%),radial-gradient(720px 560px at 0% 100%,#C3E9E5 0,rgba(195,233,229,0) 62%),#EAF7F7!important;overflow:auto}
+main[ng-controller^="LoginController"]>md-content{background:transparent!important;align-items:center;justify-content:center;padding:24px 14px;min-height:100%;width:100%}
+main[ng-controller^="LoginController"] #loginContent{display:flex!important;flex-direction:column!important;flex:0 0 auto!important;position:relative;overflow:hidden;width:100%;max-width:430px!important;margin:auto!important;border-radius:24px;background:#fff!important;border:1px solid #DCE6E9;box-shadow:0 24px 60px rgba(13,56,70,.17)}
+main[ng-controller^="LoginController"] .sg-logo{display:flex;flex-direction:column;align-items:center;flex:0 0 auto!important;margin:0!important;max-width:100%!important;width:100%;padding:26px 20px 18px;background:linear-gradient(165deg,#FDE3DC 0,#FFF7F5 70%,#fff 100%);border-bottom:3px solid #E4573D}
+main[ng-controller^="LoginController"] .sg-logo>div{padding:0;margin:0;justify-content:center}
+main[ng-controller^="LoginController"] .sg-logo>div>div{display:none!important}
+main[ng-controller^="LoginController"] .sg-logo img{width:74px!important;height:74px!important;max-width:none!important;max-height:none!important;margin:0!important;filter:drop-shadow(0 10px 16px rgba(13,56,70,.25))}
+main[ng-controller^="LoginController"] .sg-logo::after{content:"@APP_NAME@ Webmail System by SoGo";margin-top:12px;font-size:14px;font-weight:600;color:#4F666F;text-align:center}
+main[ng-controller^="LoginController"] .sg-login{flex:0 0 auto!important;max-width:100%!important;width:100%;margin:0!important;background:#fff!important;color:#102A33!important}
+main[ng-controller^="LoginController"] #login{width:100%!important;max-width:380px!important;margin:0 auto!important;padding:22px 24px 20px!important}
+main[ng-controller^="LoginController"] #login::before{content:"Login to your Webmail";display:block;text-align:center;font-size:23px;line-height:1.3;font-weight:700;color:#102A33;margin:0 0 14px}
+
+/* fields on the white card */
+main[ng-controller^="LoginController"] .sg-login form>div md-icon,
+main[ng-controller^="LoginController"] .sg-login form>div label,
+main[ng-controller^="LoginController"] .sg-login form>div .md-label,
+main[ng-controller^="LoginController"] .sg-login form>div .md-select-value,
+main[ng-controller^="LoginController"] .sg-login form>div .md-select-icon,
+main[ng-controller^="LoginController"] .sg-login form>div .md-button{color:#4F666F!important}
+main[ng-controller^="LoginController"] .sg-login form>div input{color:#102A33!important;border-color:#C9D8DC!important}
+main[ng-controller^="LoginController"] .sg-login form>div md-select .md-select-value{border-color:#C9D8DC!important}
+main[ng-controller^="LoginController"] .sg-login form>div .md-input-focused input{border-color:#CF4830!important}
+main[ng-controller^="LoginController"] .sg-login form>div .md-input-focused label,
+main[ng-controller^="LoginController"] .sg-login form>div .md-input-focused>md-icon{color:#CF4830!important}
+main[ng-controller^="LoginController"] md-switch .md-bar{background-color:#C9D8DC!important}
+main[ng-controller^="LoginController"] md-switch .md-thumb{background-color:#fff!important;border:1px solid #C9D8DC}
+main[ng-controller^="LoginController"] md-switch.md-checked .md-bar{background-color:rgba(207,72,48,.45)!important}
+main[ng-controller^="LoginController"] md-switch.md-checked .md-thumb{background-color:#CF4830!important;border-color:#CF4830}
+
+main[ng-controller^="LoginController"] #login::before,main[ng-controller^="LoginController"] .sg-logo::after,main[ng-controller^="LoginController"] .sg-login button.md-fab::before{font-family:"Fira sans",sans-serif}
+
+/* sign-in button */
+main[ng-controller^="LoginController"] .sg-login button.md-fab{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto!important;min-width:170px;height:48px!important;line-height:48px!important;padding:0 24px!important;border-radius:14px!important;background:#CF4830!important;color:#fff!important;font-weight:700;box-shadow:0 10px 22px rgba(207,72,48,.35)!important}
+main[ng-controller^="LoginController"] .sg-login button.md-fab::before{content:"Login";font-size:15px;letter-spacing:.02em}
+main[ng-controller^="LoginController"] .sg-login button.md-fab md-icon{color:#fff!important;position:static;transform:none;margin:0}
+main[ng-controller^="LoginController"] .sg-login button.md-fab.md-button[disabled]{background:#F3D8D2!important;color:#fff!important;box-shadow:none!important}
+
+/* the moving circle shown while signing in, and the 2FA step on it */
+main[ng-controller^="LoginController"] sg-ripple.md-bg{background-color:#CF4830!important}
+main[ng-controller^="LoginController"] sg-ripple.md-warn.md-bg{background-color:#B42318!important}
