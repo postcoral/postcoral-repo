@@ -56,6 +56,9 @@ page_head(t($PAGES[$page][0]), 'app');
         <a class="sq me" href="/account" title="<?= h(t('My account')) ?> — <?= h($user['username']) ?>"><?= h(strtoupper(substr($user['username'], 0, 1))) ?></a>
         <form method="post" action="/logout.php"><input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
           <button class="sq" title="<?= h(t('Sign out')) ?>" aria-label="<?= h(t('Sign out')) ?>"><?= icon('out') ?></button></form>
+      </div>
+    </header>
+    <div class="content">
       <main class="page page-<?= h($page) ?>">
         <?php require __DIR__ . '/views/pages/' . $page . '.php'; ?>
       </main>
