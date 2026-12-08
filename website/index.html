@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Postcoral — Modern Self-Hosted Enterprise Mail Suite</title>
+  <meta name="description" content="Postcoral is an open-source (AGPL-3.0) self-hosted mail server combining a high-performance mail engine, PowerDNS, Roundcube Webmail, Auto SSL, Backups, and White-Label Branding." />
+  <link rel="icon" type="image/svg+xml" href="assets/postcoral-logo.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --accent: #4ADE80; --accent-dark: #22C55E; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #111214; color: #F1F5F9; scroll-behavior: smooth; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .card { background: #181A1D; border: 1px solid #26292E; transition: border-color 0.18s ease, transform 0.18s ease; }
+    .card:hover { border-color: rgba(74, 222, 128, 0.45); }
+    .btn-green { background: #4ADE80; color: #052E16; font-weight: 700; }
+    .btn-green:hover { background: #22C55E; }
+    .glow { background: radial-gradient(circle at 50% 0%, rgba(74, 222, 128, 0.15), transparent 62%); }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#4ADE80]/30 selection:text-white">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-40 bg-[#111214]/90 backdrop-blur-md border-b border-[#26292E]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-3">
+        <img src="assets/postcoral-logo.svg" alt="Postcoral" class="w-9 h-9" />
+        <span class="font-extrabold text-lg tracking-tight text-white">Postcoral</span>
+        <span class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#4ADE80]/15 text-[#4ADE80] border border-[#4ADE80]/30">AGPL-3.0</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+        <a href="#features" class="hover:text-[#4ADE80] transition">Features</a>
+        <a href="#architecture" class="hover:text-[#4ADE80] transition">Stack</a>
+        <a href="#branding-demo" class="hover:text-[#4ADE80] transition">White-Label</a>
+        <a href="#install" class="hover:text-[#4ADE80] transition">Install Guide</a>
+        <a href="#requirements" class="hover:text-[#4ADE80] transition">Ports</a>
+      </nav>
+      <div class="flex items-center gap-2.5">
+        <a href="https://github.com/postcoral/postcoral" target="_blank" rel="noopener" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#26292E] hover:border-[#4ADE80] text-slate-200 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          GitHub
+        </a>
+        <a href="#install" class="btn-green px-4 py-2 rounded-lg text-xs transition">
+          Install Now
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="glow pt-16 pb-20 border-b border-[#26292E]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-7">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#181A1D] border border-[#26292E] text-xs font-medium text-slate-300">
+        <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
+        Ubuntu · Debian · AlmaLinux · CentOS · Rocky Linux
+      </div>
+
+      <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.1]">
+        Self-Hosted Mail Server.<br/>
+        <span class="text-[#4ADE80]">Modern. Fast. White-Label.</span>
+      </h1>
+
+      <p class="max-w-2xl mx-auto text-slate-400 text-base sm:text-lg leading-relaxed">
+        <strong>Postcoral</strong> unites a high-speed Mail Engine, <strong>PowerDNS Authoritative</strong>, <strong>Roundcube Webmail</strong>, automated <strong>Let's Encrypt SSL</strong>, and 1-click <strong>Backup &amp; Restore</strong> inside a clean dark control panel you can rebrand with your own logo.
+      </p>
+
+      <!-- Hero Command Switcher (GitHub 1-Command & 2-Command) -->
+      <div class="max-w-3xl mx-auto bg-[#181A1D] border border-[#26292E] rounded-2xl p-3 sm:p-4 text-left shadow-2xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2.5 border-b border-[#26292E] text-[11px]">
+          <div class="flex items-center gap-1.5">
+            <button onclick="setHeroSource('github1')" id="src-github1" class="px-2.5 py-1 rounded-md font-bold bg-[#4ADE80] text-[#052E16] cursor-pointer">GitHub 1-Command</button>
+            <button onclick="setHeroSource('github2')" id="src-github2" class="px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white cursor-pointer">GitHub Tarball (2-Cmd)</button>
+          </div>
+          <span class="text-slate-400">Auto-detects Ubuntu / Debian / AlmaLinux / CentOS</span>
+        </div>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 px-2">
+          <code id="hero-cmd" class="font-mono text-xs sm:text-sm text-emerald-300 break-all flex-1 whitespace-pre-wrap">curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral/main/get-postcoral.sh | sudo bash</code>
+          <button onclick="copyCmd('hero-cmd', this)" class="btn-green px-4 py-2.5 rounded-xl text-xs shrink-0 transition cursor-pointer">
+            Copy Command
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <a href="https://github.com/postcoral/postcoral" target="_blank" rel="noopener" class="px-5 py-2.5 rounded-xl bg-[#181A1D] border border-[#26292E] hover:border-[#4ADE80] text-sm font-semibold text-white transition">
+          View on GitHub ↗
+        </a>
+        <a href="https://github.com/postcoral/postcoral/archive/refs/heads/main.zip" class="px-5 py-2.5 rounded-xl bg-[#181A1D] border border-[#26292E] hover:border-[#4ADE80] text-sm font-semibold text-slate-300 transition">
+          Download Source ZIP
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Grid -->
+  <section id="features" class="py-20 max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+    <div class="text-center space-y-2">
+      <div class="text-xs font-bold uppercase tracking-widest text-[#4ADE80]">Everything Built In</div>
+      <h2 class="text-3xl font-extrabold text-white">Enterprise Mail Features, Zero Bloat</h2>
+      <p class="text-slate-400 text-sm max-w-xl mx-auto">Open-source AGPL-3.0 stack combining modern email protocols, built-in authoritative DNS, and complete admin white-labeling.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="card rounded-2xl p-6 space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-[#4ADE80]/15 text-[#4ADE80] flex items-center justify-center font-bold">01</div>
+        <h3 class="text-base font-bold text-white">Multi-Domain &amp; Mailboxes</h3>
+        <p class="text-sm text-slate-400">Unlimited domains, per-mailbox storage quotas, forwarding aliases, distribution lists, and ManageSieve inbox filters.</p>
+      </div>
+      <div class="card rounded-2xl p-6 space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center font-bold">02</div>
+        <h3 class="text-base font-bold text-white">Built-in PowerDNS 5.2</h3>
+        <p class="text-sm text-slate-400">Full authoritative DNS zone editor (A, AAAA, MX, TXT, CNAME, SRV, CAA) with automatic RFC 2136 TSIG updates for DKIM &amp; SPF.</p>
+      </div>
+      <div class="card rounded-2xl p-6 space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-bold">03</div>
+        <h3 class="text-base font-bold text-white">Auto SSL + Custom PEM</h3>
+        <p class="text-sm text-slate-400">Automated Let's Encrypt HTTPS for Webmail &amp; Admin Panel, plus validated X.509 PEM upload for commercial or Cloudflare certs.</p>
+      </div>
+      <div class="card rounded-2xl p-6 space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center font-bold">04</div>
+        <h3 class="text-base font-bold text-white">Roundcube Elastic Webmail</h3>
+        <p class="text-sm text-slate-400">Modern widescreen Roundcube webmail pre-wired to IMAP/993, SMTP/587, and ManageSieve/4190 out of the box.</p>
+      </div>
+      <div class="card rounded-2xl p-6 space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center font-bold">05</div>
+        <h3 class="text-base font-bold text-white">1-Click Backup &amp; Restore</h3>
+        <p class="text-sm text-slate-400">Automated daily 03:00 UTC full-stack Zstd snapshots (PostgreSQL + Mail Blobs + PowerDNS + SSL) with instant download &amp; restore.</p>
+      </div>
+      <div class="card rounded-2xl p-6 space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center font-bold">06</div>
+        <h3 class="text-base font-bold text-white">White-Label &amp; Domain Admins</h3>
+        <p class="text-sm text-slate-400">Upload your own logo, change app name &amp; accent color from Admin, and create Domain Admins scoped strictly to their assigned domains.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture Strip -->
+  <section id="architecture" class="py-16 border-y border-[#26292E] bg-[#141619]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center space-y-2">
+        <div class="text-xs font-bold uppercase tracking-widest text-[#4ADE80]">Clean Container Architecture</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white">4 Isolated Containers + Nginx TLS Proxy</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+        <div class="card rounded-xl p-5 space-y-1.5">
+          <div class="font-mono text-xs text-[#4ADE80]">172.30.0.30</div>
+          <div class="font-bold text-white">Postcoral Mail Engine</div>
+          <p class="text-xs text-slate-400">SMTP (25/465/587), IMAP (143/993), JMAP, Sieve (4190), Antispam, Auto DKIM.</p>
+        </div>
+        <div class="card rounded-xl p-5 space-y-1.5">
+          <div class="font-mono text-xs text-sky-400">172.30.0.20</div>
+          <div class="font-bold text-white">PowerDNS Authoritative</div>
+          <p class="text-xs text-slate-400">Port 53 TCP/UDP + REST API + RFC 2136 TSIG dynamic DNS updates.</p>
+        </div>
+        <div class="card rounded-xl p-5 space-y-1.5">
+          <div class="font-mono text-xs text-indigo-400">172.30.0.40</div>
+          <div class="font-bold text-white">Roundcube Webmail</div>
+          <p class="text-xs text-slate-400">Elastic skin, ManageSieve filter editor, zip download &amp; mark-as-junk plugins.</p>
+        </div>
+        <div class="card rounded-xl p-5 space-y-1.5">
+          <div class="font-mono text-xs text-amber-400">172.30.0.10</div>
+          <div class="font-bold text-white">PostgreSQL 16</div>
+          <p class="text-xs text-slate-400">Dedicated databases for Mail Core, PowerDNS, Roundcube, and Postcoral Panel.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live White-Label Branding Demo -->
+  <section id="branding-demo" class="py-20 max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+    <div class="text-center space-y-2">
+      <div class="text-xs font-bold uppercase tracking-widest text-[#4ADE80]">Built-In White-Labeling</div>
+      <h2 class="text-3xl font-extrabold text-white">Rebrand Postcoral From the Admin UI</h2>
+      <p class="text-slate-400 text-sm">Try changing the app name, accent color, or uploading a custom logo below to see how Postcoral adapts live.</p>
+    </div>
+
+    <div class="card rounded-2xl p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">App Name</label>
+          <input id="demo-name" value="Postcoral" oninput="updateDemo()" class="w-full bg-[#111214] border border-[#26292E] rounded-lg px-3.5 py-2 text-sm text-white focus:border-[#4ADE80] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Accent Color</label>
+          <div class="flex items-center gap-2.5">
+            <input id="demo-color" type="color" value="#4ADE80" oninput="updateDemo()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0" />
+            <button onclick="setDemoColor('#4ADE80')" class="px-2.5 py-1.5 rounded-lg text-xs bg-[#111214] border border-[#26292E] text-slate-300 cursor-pointer">Mint</button>
+            <button onclick="setDemoColor('#38BDF8')" class="px-2.5 py-1.5 rounded-lg text-xs bg-[#111214] border border-[#26292E] text-slate-300 cursor-pointer">Sky</button>
+            <button onclick="setDemoColor('#F59E0B')" class="px-2.5 py-1.5 rounded-lg text-xs bg-[#111214] border border-[#26292E] text-slate-300 cursor-pointer">Amber</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Test Custom Logo Upload</label>
+          <input id="demo-file" type="file" accept=".png,.jpg,.jpeg,.svg,.webp" onchange="previewDemoLogo(event)" class="w-full bg-[#111214] border border-[#26292E] rounded-lg px-3 py-2 text-xs text-slate-300" />
+        </div>
+      </div>
+
+      <!-- Mini Admin Preview -->
+      <div class="rounded-xl bg-[#111214] border border-[#26292E] overflow-hidden shadow-xl">
+        <div class="px-4 py-3 bg-[#141619] border-b border-[#26292E] flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <img id="demo-logo-img" src="assets/postcoral-logo.svg" alt="Preview Logo" class="w-7 h-7 rounded-md object-contain" />
+            <span id="demo-brand-txt" class="font-bold text-sm text-white">Postcoral</span>
+          </div>
+          <span id="demo-pill" class="px-2.5 py-1 rounded-md text-[10px] font-bold" style="background:#4ADE80;color:#052E16;">Dashboard</span>
+        </div>
+        <div class="p-4 space-y-3">
+          <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+            <div class="p-2.5 rounded-lg bg-[#181A1D] border border-[#26292E] font-semibold">Mailboxes</div>
+            <div class="p-2.5 rounded-lg bg-[#181A1D] border border-[#26292E] font-semibold">PowerDNS</div>
+            <div class="p-2.5 rounded-lg bg-[#181A1D] border border-[#26292E] font-semibold">SSL / TLS</div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+            <span>MX · SPF · DKIM · DMARC</span>
+            <span id="demo-verified" class="font-bold" style="color:#4ADE80;">Verified ✓</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step-by-Step Installation Guide -->
+  <section id="install" class="py-20 border-t border-[#26292E] max-w-5xl mx-auto px-4 sm:px-6 space-y-10">
+    <div class="text-center space-y-2">
+      <div class="text-xs font-bold uppercase tracking-widest text-[#4ADE80]">Deployment Guide</div>
+      <h2 class="text-3xl font-extrabold text-white">Install Postcoral in 3 Minutes</h2>
+      <p class="text-slate-400 text-sm">Select your Linux distribution below and paste into your root SSH terminal.</p>
+    </div>
+
+    <!-- OS Switcher Tabs -->
+    <div class="flex justify-center gap-2">
+      <button onclick="switchOs('ubuntu')" id="tab-ubuntu" class="btn-green px-5 py-2 rounded-xl text-xs cursor-pointer">Ubuntu / Debian</button>
+      <button onclick="switchOs('alma')" id="tab-alma" class="px-5 py-2 rounded-xl text-xs bg-[#181A1D] border border-[#26292E] text-slate-300 cursor-pointer">AlmaLinux / CentOS / Rocky</button>
+    </div>
+
+    <div class="card rounded-2xl p-6 sm:p-8 space-y-6">
+      <div class="space-y-2">
+        <div class="text-xs font-bold uppercase text-[#4ADE80]">Step 1 — Point DNS A Records</div>
+        <p class="text-sm text-slate-300">Before running the installer, point these two records to your VPS IP address:</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+          <div class="p-3 rounded-lg bg-[#111214] border border-[#26292E]">mail.yourdomain.com &nbsp;→&nbsp; <span class="text-[#4ADE80]">YOUR_VPS_IP</span></div>
+          <div class="p-3 rounded-lg bg-[#111214] border border-[#26292E]">webmail.yourdomain.com &nbsp;→&nbsp; <span class="text-[#4ADE80]">YOUR_VPS_IP</span></div>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold uppercase text-[#4ADE80]">Step 2 — Run Installer (<span id="os-label">Ubuntu 22/24 &amp; Debian 11/12</span>)</div>
+          <button onclick="copyCmd('step2-cmd', this)" class="text-xs text-[#4ADE80] hover:underline font-semibold cursor-pointer">Copy</button>
+        </div>
+        <pre id="step2-cmd" class="p-4 rounded-xl bg-[#111214] border border-[#26292E] font-mono text-xs text-emerald-300 overflow-x-auto"></pre>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold uppercase text-[#4ADE80]">Alternative — Two-Command Direct GitHub Tarball Install</div>
+          <button onclick="copyCmd('step2-gh', this)" class="text-xs text-[#4ADE80] hover:underline font-semibold cursor-pointer">Copy</button>
+        </div>
+        <pre id="step2-gh" class="p-4 rounded-xl bg-[#111214] border border-[#26292E] font-mono text-xs text-slate-300 overflow-x-auto">curl -fsSL https://github.com/postcoral/postcoral/archive/refs/heads/main.tar.gz | tar -xz && cd postcoral-main
+chmod +x install.sh scripts/*.sh && sudo bash install.sh</pre>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold uppercase text-[#4ADE80]">Step 3 — Sync Mail Engine Password (Once After Install)</div>
+          <button onclick="copyCmd('step3-cmd', this)" class="text-xs text-[#4ADE80] hover:underline font-semibold cursor-pointer">Copy</button>
+        </div>
+        <pre id="step3-cmd" class="p-4 rounded-xl bg-[#111214] border border-[#26292E] font-mono text-xs text-slate-300 overflow-x-auto">/opt/postcoral/postcoral-ctl.sh engine-pass
+/opt/postcoral/postcoral-ctl.sh set-engine-pass "PASTE_ENGINE_PASSWORD_HERE"</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- System Requirements & Ports -->
+  <section id="requirements" class="py-16 border-t border-[#26292E]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="card rounded-2xl p-6 space-y-3">
+        <h3 class="text-base font-bold text-white">Supported Systems &amp; Specs</h3>
+        <ul class="text-sm text-slate-400 space-y-2 list-disc list-inside">
+          <li><strong>Ubuntu</strong> 22.04 LTS &amp; 24.04 LTS</li>
+          <li><strong>Debian</strong> 11 (Bullseye) &amp; 12 (Bookworm)</li>
+          <li><strong>AlmaLinux / Rocky Linux / CentOS Stream</strong> 8 &amp; 9</li>
+          <li>Minimum <strong>2 GB RAM</strong> (4 GB recommended), 20 GB+ SSD</li>
+          <li>Clean VPS with Port 25 outbound unblocked &amp; valid rDNS/PTR</li>
+        </ul>
+      </div>
+
+      <div class="card rounded-2xl p-6 space-y-3">
+        <h3 class="text-base font-bold text-white">Required Network Ports</h3>
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+          <div class="p-2.5 rounded-lg bg-[#111214] border border-[#26292E]"><span class="text-[#4ADE80]">25 / 465 / 587</span> SMTP</div>
+          <div class="p-2.5 rounded-lg bg-[#111214] border border-[#26292E]"><span class="text-[#4ADE80]">143 / 993</span> IMAP</div>
+          <div class="p-2.5 rounded-lg bg-[#111214] border border-[#26292E]"><span class="text-[#4ADE80]">53 TCP/UDP</span> PowerDNS</div>
+          <div class="p-2.5 rounded-lg bg-[#111214] border border-[#26292E]"><span class="text-[#4ADE80]">80 / 443</span> HTTP/HTTPS</div>
+          <div class="p-2.5 rounded-lg bg-[#111214] border border-[#26292E] col-span-2"><span class="text-[#4ADE80]">4190</span> ManageSieve (Roundcube Filters)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-[#26292E] py-8 text-center text-xs text-slate-500">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <img src="assets/postcoral-logo.svg" alt="Postcoral" class="w-5 h-5" />
+        <span class="font-semibold text-slate-300">Postcoral</span>
+        <span>· Open Source (AGPL-3.0)</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="https://postcoral.com" class="hover:text-[#4ADE80]">postcoral.com</a>
+        <a href="https://github.com/postcoral/postcoral" target="_blank" rel="noopener" class="hover:text-[#4ADE80]">github.com/postcoral/postcoral</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const CMD_GH_ONE = 'curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral/main/get-postcoral.sh | sudo bash';
+    const CMD_GH_TWO = 'curl -fsSL https://github.com/postcoral/postcoral/archive/refs/heads/main.tar.gz | tar -xz && cd postcoral-main\nchmod +x install.sh scripts/*.sh && sudo bash install.sh';
+    let currentHeroCmd = CMD_GH_ONE;
+
+    function setHeroSource(mode) {
+      const isOne = mode === 'github1';
+      currentHeroCmd = isOne ? CMD_GH_ONE : CMD_GH_TWO;
+      document.getElementById('hero-cmd').textContent = currentHeroCmd;
+      document.getElementById('src-github1').className = isOne
+        ? 'px-2.5 py-1 rounded-md font-bold bg-[#4ADE80] text-[#052E16] cursor-pointer'
+        : 'px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white cursor-pointer';
+      document.getElementById('src-github2').className = !isOne
+        ? 'px-2.5 py-1 rounded-md font-bold bg-[#4ADE80] text-[#052E16] cursor-pointer'
+        : 'px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white cursor-pointer';
+    }
+
+    function switchOs(os) {
+      const isUbuntu = os === 'ubuntu';
+      document.getElementById('tab-ubuntu').className = isUbuntu
+        ? 'btn-green px-5 py-2 rounded-xl text-xs cursor-pointer'
+        : 'px-5 py-2 rounded-xl text-xs bg-[#181A1D] border border-[#26292E] text-slate-300 cursor-pointer';
+      document.getElementById('tab-alma').className = !isUbuntu
+        ? 'btn-green px-5 py-2 rounded-xl text-xs cursor-pointer'
+        : 'px-5 py-2 rounded-xl text-xs bg-[#181A1D] border border-[#26292E] text-slate-300 cursor-pointer';
+      document.getElementById('os-label').textContent = isUbuntu
+        ? 'Ubuntu 22/24 & Debian 11/12'
+        : 'AlmaLinux 8/9, Rocky Linux & CentOS Stream';
+      const prep = isUbuntu ? 'apt-get update -y && apt-get install -y curl' : 'dnf install -y curl';
+      document.getElementById('step2-cmd').textContent = `${prep}\n${CMD_GH_ONE}`;
+    }
+
+    function updateDemo() {
+      const name = document.getElementById('demo-name').value || 'Postcoral';
+      const color = document.getElementById('demo-color').value || '#4ADE80';
+      document.getElementById('demo-brand-txt').textContent = name;
+      document.getElementById('demo-pill').style.background = color;
+      document.getElementById('demo-verified').style.color = color;
+    }
+
+    function setDemoColor(hex) {
+      document.getElementById('demo-color').value = hex;
+      updateDemo();
+    }
+
+    function previewDemoLogo(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => { document.getElementById('demo-logo-img').src = ev.target.result; };
+      reader.readAsDataURL(f);
+    }
+
+    function copyCmd(id, btn) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent.trim());
+      const orig = btn.textContent;
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => btn.textContent = orig, 1800);
+    }
+
+    switchOs('ubuntu');
+  </script>
+</body>
+</html>
