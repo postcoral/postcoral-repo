@@ -16,7 +16,7 @@ Postcoral installs a complete mail server directly on Linux: **Postfix**, **Dove
 | Area | Features |
 | :--- | :--- |
 | Look | Separate pages for every feature, light by default with a dark switch, your own name and logo, matching webmail sign-in page |
-| Languages | English, বাংলা, Français, العربية (right to left), switch from the top bar |
+| Languages | English, Bangla, Hindi, Deutsch, Portuguess, Spanish, Français, العربية, switch from the top bar |
 | Mail | Domains, mailboxes, aliases, quota, password change and webmail login on the same page |
 | Auto reply | For one mailbox or a whole domain, dates, office hours, `{sender_name}` and `{subject}` |
 | Security | 2FA for admins, lock after wrong passwords, IP allow list, app passwords, sending limit |
