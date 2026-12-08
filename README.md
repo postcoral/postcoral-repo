@@ -2,7 +2,7 @@
   <img src="panel/assets/postcoral-logo.svg" alt="Postcoral logo" width="88" height="88" />
   <h1>Postcoral</h1>
   <p><strong>The Modern Way to Self-Host Email, Your Domain. Your Mail. Your Control.</strong></p>
-  <p><a href="https://postcoral.com">postcoral.com</a></p>
+  <p><a href="https://postcoral.com">Postcoral.com</a></p>
 </div>
 
 ---
