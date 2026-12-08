@@ -75,13 +75,3 @@ page_head(t($PAGES[$page][0]), 'app');
 <aside id="drawer" class="card" hidden></aside>
 <div id="toast" role="status" hidden></div>
 <?php page_foot();
-      <?php endif; ?>
-        <span class="btn primary"><?= h(t('Support Postcoral')) ?> ↗</span>
-      </a>
-      <?php endif; ?>
-    </div>
-  </div>
-</div>
-<aside id="drawer" class="card" hidden></aside>
-<div id="toast" role="status" hidden></div>
-<?php page_foot();
