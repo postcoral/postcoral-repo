@@ -1,8 +1,8 @@
 <div align="center">
   <img src="panel/assets/postcoral-logo.svg" alt="Postcoral logo" width="88" height="88" />
   <h1>Postcoral</h1>
-  <p><strong>Self-hosted mail server with webmail and control panel. No Docker.</strong></p>
-  <p><a href="https://postcoral.com">postcoral.com</a></p>
+  <p><strong>Self-hosted mail server with webmail and control panel.</strong></p>
+  <p><a href="https://postcoral.com">Postcoral.com</a></p>
 </div>
 
 ---
@@ -37,7 +37,7 @@ Postcoral installs a complete mail server directly on Linux: **Postfix**, **Dove
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/main/get-postcoral.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/v2/get-postcoral.sh | sudo bash -s v2
 ```
 
 When it finishes, your panel password is in `/opt/postcoral/CREDENTIALS.txt`.
@@ -52,7 +52,7 @@ Then: turn on 2FA in **Security Center**, create mailboxes, and open **Deliverab
 Take a server snapshot first, then:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/main/update.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/v2/update.sh | sudo PC_REF=v2 bash
 ```
 
 Mail, mailboxes, passwords, DNS records and DKIM keys are kept. A full backup is made before anything changes.
