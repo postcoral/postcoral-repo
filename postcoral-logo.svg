@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pcBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2B22"/>
+      <stop offset="100%" stop-color="#0E1511"/>
+    </linearGradient>
+    <linearGradient id="pcLeaf" x1="16" y1="12" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#86EFAC"/>
+      <stop offset="50%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#16A34A"/>
+    </linearGradient>
+    <linearGradient id="pcEnv" x1="14" y1="30" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pcBg)" stroke="#4ADE80" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Stylized Coral Fronds rising from mail core -->
+  <path d="M32 34V16" stroke="url(#pcLeaf)" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M32 28C28 24 23 23 20 19" stroke="url(#pcLeaf)" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M32 25C36 21 41 21 44 17" stroke="url(#pcLeaf)" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="32" cy="14" r="3" fill="#BBF7D0"/>
+  <circle cx="19" cy="18" r="2.6" fill="#86EFAC"/>
+  <circle cx="45" cy="16" r="2.6" fill="#86EFAC"/>
+  <!-- Crisp Folded Mail Base -->
+  <path d="M14 31C14 29.3431 15.3431 28 17 28H47C48.6569 28 50 29.3431 50 31V46C50 48.2091 48.2091 50 46 50H18C15.7909 50 14 48.2091 14 46V31Z" fill="url(#pcEnv)" fill-opacity="0.22" stroke="url(#pcEnv)" stroke-width="2.6"/>
+  <path d="M15.5 30L32 41L48.5 30" stroke="#86EFAC" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
