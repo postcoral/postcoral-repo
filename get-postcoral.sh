@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Postcoral Native Mail Suite — One-Command Remote Installer (Zero Docker)
+# Postcoral Native Mail Suite — One-Command Remote Installer
 # GitHub  : https://github.com/postcoral/postcoral-repo
 # Website : https://postcoral.com
 # License : GNU AGPL-3.0
@@ -16,23 +16,14 @@ REF="${1:-main}"
 REPO="postcoral/postcoral-repo"
 TARBALL_URL="https://github.com/${REPO}/archive/refs/heads/${REF}.tar.gz"
 
-echo "======================================================================"
-echo "  Postcoral Native Mail Suite — Remote Installer (No Docker)"
-echo "  Repository : https://github.com/${REPO} (${REF})"
-echo "======================================================================"
+echo "[*] Preparing the Postcoral installer..."
 
-if command -v apt-get &>/dev/null; then
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update -qq && apt-get install -y -qq curl tar gzip ca-certificates
-elif command -v dnf &>/dev/null; then
-  dnf install -y -q curl tar gzip ca-certificates
-elif command -v yum &>/dev/null; then
-  yum install -y -q curl tar gzip ca-certificates
-fi
+command -v apt-get &>/dev/null || { echo "ERROR: Postcoral needs Ubuntu 22.04, Ubuntu 24.04 or Debian 12."; exit 1; }
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq && apt-get install -y -qq curl tar gzip ca-certificates
 
-WORK_DIR="/tmp/postcoral-install-$$"
-mkdir -p "$WORK_DIR"
-trap 'rm -rf "$WORK_DIR"' EXIT
+WORK_DIR=$(mktemp -d /tmp/postcoral-install-XXXXXX)
+trap 'rm -rf "${WORK_DIR:?}"' EXIT
 
 echo "[*] Downloading Postcoral (${REF}) from GitHub..."
 curl -fL --progress-bar "$TARBALL_URL" -o "$WORK_DIR/postcoral.tar.gz"
@@ -47,9 +38,9 @@ if [[ -z "$INSTALL_DIR" || ! -f "$INSTALL_DIR/install.sh" ]]; then
 fi
 
 cd "$INSTALL_DIR"
-chmod +x install.sh scripts/*.sh
+chmod +x install.sh update.sh scripts/*.sh
 
-echo "[*] Launching Postcoral Native OS Installer..."
+echo "[*] Starting installer..."
 if [[ -r /dev/tty ]]; then
   bash install.sh </dev/tty
 else

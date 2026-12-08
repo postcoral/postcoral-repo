@@ -1,37 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CMD="${1:-status}"
+CMD="${1:-status-json}"
 ARG="${2:-}"
 
-ALLOWED_SERVICES=("postfix" "dovecot" "opendkim" "pdns" "postgresql" "nginx" "fail2ban")
+SERVICES=("postfix" "dovecot" "sogo" "rspamd" "opendkim" "pdns" "postgresql" "nginx" "fail2ban" "redis-server" "memcached")
+JAILS="postfix postfix-sasl dovecot sogo-auth"
+EMAIL_RE='^[a-z0-9][a-z0-9._+-]*@[a-z0-9][a-z0-9.-]*$'
 
 is_allowed_service() {
-  local s="$1"
-  for item in "${ALLOWED_SERVICES[@]}"; do
-    [[ "$item" == "$s" ]] && return 0
+  local item
+  for item in "${SERVICES[@]}"; do
+    [[ "$item" == "$1" ]] && return 0
   done
   return 1
 }
 
 case "$CMD" in
   status-json)
-    echo -n "{"
-    first=1
-    for svc in "${ALLOWED_SERVICES[@]}"; do
-      st=$(systemctl is-active "$svc" 2>/dev/null || echo "inactive")
-      [[ $first -eq 0 ]] && echo -n ","
-      echo -n "\"${svc}\":\"${st}\""
-      first=0
+    out=""
+    for svc in "${SERVICES[@]}"; do
+      st=$(systemctl is-active "$svc" 2>/dev/null) || st="${st:-inactive}"
+      out+="${out:+,}\"${svc}\":\"${st}\""
     done
-    echo "}"
+    echo "{${out}}"
     ;;
 
   restart)
-    if ! is_allowed_service "$ARG"; then
-      echo "ERROR: Service not allowed" >&2
-      exit 1
-    fi
+    is_allowed_service "$ARG" || { echo "ERROR: Service not allowed" >&2; exit 1; }
     systemctl restart "$ARG"
     echo "RESTARTED:${ARG}"
     ;;
@@ -46,20 +42,14 @@ case "$CMD" in
     ;;
 
   queue-delete)
-    if [[ ! "$ARG" =~ ^[A-Za-z0-9]+$ ]]; then
-      echo "ERROR: Invalid queue ID" >&2
-      exit 1
-    fi
+    [[ "$ARG" =~ ^[A-Za-z0-9]+$ && "$ARG" != "ALL" ]] || { echo "ERROR: Invalid queue ID" >&2; exit 1; }
     postsuper -d "$ARG"
     echo "DELETED:${ARG}"
     ;;
 
   f2b-list)
-    if ! command -v fail2ban-client &>/dev/null; then
-      echo "[]"
-      exit 0
-    fi
-    for jail in postfix postfix-sasl dovecot; do
+    command -v fail2ban-client &>/dev/null || exit 0
+    for jail in $JAILS; do
       ips=$(fail2ban-client status "$jail" 2>/dev/null | grep "Banned IP list:" | sed 's/.*Banned IP list://' | xargs || true)
       for ip in $ips; do
         echo "${jail}|${ip}"
@@ -70,26 +60,30 @@ case "$CMD" in
   f2b-unban)
     JAIL="${2:-}"
     IP="${3:-}"
-    if [[ ! "$JAIL" =~ ^(postfix|postfix-sasl|dovecot)$ ]]; then
-      echo "ERROR: Invalid jail" >&2
-      exit 1
-    fi
-    if [[ ! "$IP" =~ ^[0-9a-fA-F:.]+$ ]]; then
-      echo "ERROR: Invalid IP" >&2
-      exit 1
-    fi
+    [[ -n "$JAIL" && " $JAILS " == *" $JAIL "* ]] || { echo "ERROR: Invalid jail" >&2; exit 1; }
+    [[ "$IP" =~ ^[0-9a-fA-F:.]+$ ]] || { echo "ERROR: Invalid IP" >&2; exit 1; }
     fail2ban-client set "$JAIL" unbanip "$IP"
     echo "UNBANNED:${IP}"
+    ;;
+
+  kick)
+    # Close open mail-app sessions after a password change
+    [[ "$ARG" =~ $EMAIL_RE ]] || { echo "ERROR: Invalid address" >&2; exit 1; }
+    doveadm kick "$ARG" >/dev/null 2>&1 || true
+    echo "OK"
+    ;;
+
+  sogo-reset-2fa)
+    [[ "$ARG" =~ $EMAIL_RE ]] || { echo "ERROR: Invalid address" >&2; exit 1; }
+    runuser -u sogo -- sogo-tool user-preferences set defaults "$ARG" SOGoTOTPEnabled '{"SOGoTOTPEnabled":0}'
+    echo "OK"
     ;;
 
   del-maildir)
     DOM="${2:-}"
     USER_LOCAL="${3:-}"
-    if [[ ! "$DOM" =~ ^[a-z0-9.-]+$ || ! "$USER_LOCAL" =~ ^[a-z0-9._+-]+$ ]]; then
-      echo "ERROR: Invalid mailbox path" >&2
-      exit 1
-    fi
-    rm -rf "/var/vmail/${DOM}/${USER_LOCAL}"
+    [[ "$DOM" =~ ^[a-z0-9][a-z0-9.-]*$ && "$USER_LOCAL" =~ ^[a-z0-9][a-z0-9._+-]*$ && "$DOM$USER_LOCAL" != *..* ]] || { echo "ERROR: Invalid mailbox path" >&2; exit 1; }
+    rm -rf "/var/vmail/${DOM:?}/${USER_LOCAL:?}"
     echo "REMOVED:/var/vmail/${DOM}/${USER_LOCAL}"
     ;;
 
