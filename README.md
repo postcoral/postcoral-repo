@@ -31,12 +31,12 @@ Point these two DNS `A` records to your VPS IP before installing (DNS Only / not
 
 ### Option A: One-Command Install (Direct from GitHub)
 ```bash
-curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/main/get-postcoral.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/v2/get-postcoral.sh | sudo bash -s v2
 ```
 
 ### Option B: Two-Command Direct Tarball Install
 ```bash
-curl -fsSL https://github.com/postcoral/postcoral-repo/archive/refs/heads/main.tar.gz | tar -xz && cd postcoral-repo-main
+curl -fsSL https://github.com/postcoral/postcoral-repo/v2/archive/refs/heads/main.tar.gz | tar -xz && cd postcoral-repo-main
 chmod +x install.sh scripts/*.sh && sudo bash install.sh
 ```
 
