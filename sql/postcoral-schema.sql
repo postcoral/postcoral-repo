@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS panel_users (
     username VARCHAR(64) UNIQUE NOT NULL,
     email VARCHAR(190) UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
-    role VARCHAR(20) NOT NULL CHECK (role IN ('superadmin', 'domainadmin')),
+    role VARCHAR(20) NOT NULL CHECK (role IN ('superadmin', 'reseller', 'user', 'domainadmin')),
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     last_login TIMESTAMP WITH TIME ZONE
