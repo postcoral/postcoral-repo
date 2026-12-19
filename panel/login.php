@@ -1,98 +1,105 @@
 <?php
 require_once __DIR__ . '/auth.php';
-$brand = get_branding();
+require_once __DIR__ . '/views/layout.php';
+enforce_ip_allowlist();
 
-if (current_user()) {
-    header('Location: /index.php');
-    exit;
-}
+if (current_user()) { header('Location: /index.php'); exit; }
 
 $error = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals(csrf_token(), $token)) {
-        $error = 'Session expired. Please reload and try again.';
-    } else {
-        $username = trim($_POST['username'] ?? '');
-        $password = $_POST['password'] ?? '';
-        $stmt = db()->prepare('SELECT * FROM panel_users WHERE (username = ? OR email = ?) AND active = TRUE LIMIT 1');
-        $stmt->execute([$username, $username]);
-        $user = $stmt->fetch();
+$step = 'password';
+$pending = $_SESSION['pending'] ?? null;
+if ($pending && time() - $pending['at'] > 300) { unset($_SESSION['pending']); $pending = null; }
 
-        if ($user && password_verify($password, $user['password_hash'])) {
-            session_regenerate_id(true);
-            $_SESSION['user'] = [
-                'id'       => (int)$user['id'],
-                'username' => $user['username'],
-                'email'    => $user['email'],
-                'role'     => $user['role'],
-            ];
-            db()->prepare('UPDATE panel_users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
-            audit_log('login', $user['username'], 'Role: ' . $user['role']);
-            header('Location: /index.php');
-            exit;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_ok()) {
+        $error = t('Session expired. Please try again.');
+    } elseif (isset($_POST['cancel'])) {
+        unset($_SESSION['pending']);
+        $pending = null;
+    } elseif (isset($_POST['code']) && $pending) {
+        $user = q('SELECT * FROM panel_users WHERE id = ? AND active = TRUE', [$pending['id']])->fetch();
+        $code = trim((string)$_POST['code']);
+        $recentCodeFails = $user ? failed_count('LOWER(username) = LOWER(?)', [$user['username']]) : 0;
+        if (!$user || login_locked($user['username']) || $recentCodeFails >= 20) {
+            $error = t('Too many wrong attempts. Please wait 1 hour.');
+            unset($_SESSION['pending']);
+            $pending = null;
+        } else {
+            $ok = false;
+            $step6 = totp_verify(decrypt_secret($user['totp_secret']), $code, (int)$user['totp_last_step']);
+            if ($step6 !== null) {
+                // The condition on totp_last_step stops the same code being used twice
+                $ok = q('UPDATE panel_users SET totp_last_step = ? WHERE id = ? AND totp_last_step < ?', [$step6, (int)$user['id'], $step6])->rowCount() === 1;
+            } else {
+                $left = backup_use(json_decode($user['totp_backup'], true) ?: [], $code);
+                if ($left !== null) {
+                    $ok = q('UPDATE panel_users SET totp_backup = ? WHERE id = ? AND totp_backup = ?', [json_encode($left), (int)$user['id'], $user['totp_backup']])->rowCount() === 1;
+                }
+            }
+            if ($ok) {
+                if (!empty($_POST['trust'])) trust_device((int)$user['id']);
+                complete_login($user);
+                header('Location: /index.php');
+                exit;
+            }
+            record_attempt($user['username'], 'failed');
+            $error = t('Wrong code. Please try again.');
         }
-        $error = 'Invalid username or password.';
+    } elseif (isset($_POST['username'])) {
+        $username = trim((string)$_POST['username']);
+        $password = (string)($_POST['password'] ?? '');
+        $user = q('SELECT * FROM panel_users WHERE (username = ? OR email = ?) AND active = TRUE LIMIT 1', [$username, $username])->fetch();
+        $name = $user['username'] ?? $username;
+        if (login_locked($name)) {
+            $error = t('Too many wrong attempts. Please wait 1 hour.');
+            record_attempt($name, 'blocked');
+        } else {
+            // Always verify a hash so unknown usernames take the same time
+            $hash = $user['password_hash'] ?? '$2y$10$usesomesillystringforsalt$';
+            if (password_verify($password, $hash) && $user) {
+                if ($user['totp_enabled'] && !device_is_trusted((int)$user['id'])) {
+                    session_regenerate_id(true);
+                    $_SESSION['pending'] = $pending = ['id' => (int)$user['id'], 'at' => time()];
+                } else {
+                    complete_login($user);
+                    header('Location: /index.php');
+                    exit;
+                }
+            } else {
+                record_attempt($name, 'failed');
+                $error = t('Wrong username or password.');
+            }
+        }
     }
 }
+if ($pending) $step = 'code';
+$s = settings();
+page_head(t('Sign in'), 'auth');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign In — <?= htmlspecialchars($brand['app_name']) ?></title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root { --accent: <?= htmlspecialchars($brand['accent_color']) ?>; }
-    body { font-family: 'Inter', system-ui, sans-serif; background-color: #111214; color: #F1F5F9; }
-    .btn-accent { background-color: var(--accent); color: #052E16; }
-    .btn-accent:hover { filter: brightness(0.92); }
-    .input-dark { background: #111214; border: 1px solid #2A2E35; color: #F1F5F9; }
-    .input-dark:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
-  </style>
-</head>
-<body class="min-h-screen flex items-center justify-center p-4">
-  <div class="w-full max-w-md bg-[#181A1D] rounded-2xl border border-[#26292E] shadow-2xl overflow-hidden">
-    <div class="px-8 py-6 border-b border-[#26292E] flex items-center gap-3.5 bg-[#141619]">
-      <?= render_brand_logo_html($brand, 'w-11 h-11') ?>
-      <div>
-        <h1 class="text-white font-bold text-lg tracking-tight leading-tight"><?= htmlspecialchars($brand['app_name']) ?></h1>
-        <p class="text-slate-400 text-xs mt-0.5"><?= htmlspecialchars($brand['app_tagline']) ?></p>
-      </div>
-    </div>
-
-    <form method="POST" class="p-8 space-y-5">
-      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>" />
-
-      <?php if ($error): ?>
-        <div class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm">
-          <?= htmlspecialchars($error) ?>
-        </div>
-      <?php endif; ?>
-
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Username or Email</label>
-        <input name="username" required autofocus class="input-dark w-full rounded-lg px-3.5 py-2.5 text-sm" placeholder="admin" />
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
-        <input name="password" type="password" required class="input-dark w-full rounded-lg px-3.5 py-2.5 text-sm" placeholder="••••••••••••" />
-      </div>
-
-      <button type="submit" class="btn-accent w-full font-semibold py-2.5 rounded-lg text-sm transition cursor-pointer">
-        Sign In to Control Panel
-      </button>
-
-      <div class="pt-3 border-t border-[#26292E] flex items-center justify-between text-xs text-slate-400">
-        <span>Secured by TLS 1.3</span>
-        <a href="https://<?= htmlspecialchars(WEBMAIL_HOST) ?>" target="_blank" style="color: var(--accent)" class="hover:underline font-medium">
-          Open Roundcube Webmail ↗
-        </a>
-      </div>
-    </form>
-  </div>
-</body>
-</html>
+<div class="auth-top"><?php view_switches(); ?></div>
+<main class="auth-card card">
+  <img src="<?= h(logo_url()) ?>" alt="" width="68" height="68">
+  <?php if ($step === 'password'): ?>
+    <h1><?= h($s['app_name']) ?></h1>
+    <p class="muted"><?= h($s['app_tagline']) ?></p>
+  <?php else: ?>
+    <h1><?= h(t('Two-step verification')) ?></h1>
+    <p class="muted"><?= h(t('Enter the 6-digit code from your authenticator app, or a backup code.')) ?></p>
+  <?php endif; ?>
+  <?php if ($error): ?><div class="alert" role="alert"><?= h($error) ?></div><?php endif; ?>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
+    <?php if ($step === 'password'): ?>
+      <label><?= h(t('Username or email')) ?><input name="username" required autofocus autocomplete="username"></label>
+      <label><?= h(t('Password')) ?><input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="btn primary wide"><?= h(t('Sign in')) ?></button>
+    <?php else: ?>
+      <label><?= h(t('Verification code')) ?><input name="code" class="code" required autofocus autocomplete="one-time-code" inputmode="text" maxlength="9" dir="ltr"></label>
+      <label class="check"><input type="checkbox" name="trust" value="1"> <?= h(t('Trust this device for 30 days')) ?></label>
+      <button class="btn primary wide"><?= h(t('Verify and sign in')) ?></button>
+      <button class="link" name="cancel" value="1" formnovalidate><?= h(t('Back')) ?></button>
+    <?php endif; ?>
+  </form>
+  <a class="link" href="<?= h(webmail_url()) ?>" rel="noopener"><?= h(t('Open webmail')) ?> ↗</a>
+</main>
+<?php page_foot();
