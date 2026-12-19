@@ -46,14 +46,19 @@ route('add_domain', 'POST', false, function (array $in, array $user) {
     if (!$new) fail(t('This domain already exists.'), 409);
     if ($owner) refresh_suspensions();
 
-    pdns_api('/zones', 'POST', ['name' => $domain . '.', 'kind' => 'Native', 'nameservers' => ['ns1.' . $domain . '.', 'ns2.' . $domain . '.']]);
+    [$ns1, $ns2] = dns_nameservers();
+    pdns_api('/zones', 'POST', ['name' => $domain . '.', 'kind' => 'Native', 'nameservers' => [$ns1 . '.', $ns2 . '.']]);
     $rr = fn($name, $type, $content) => ['name' => $name, 'type' => $type, 'ttl' => 300, 'changetype' => 'REPLACE', 'records' => [['content' => $content, 'disabled' => false]]];
-    pdns_api('/zones/' . $domain . '.', 'PATCH', ['rrsets' => [
+    $ipv6 = server_ipv6();
+    $rrsets = [
+        $rr($domain . '.', 'SOA', dns_soa_content()),
         $rr($domain . '.', 'MX', '10 ' . MAIL_HOST . '.'),
-        $rr($domain . '.', 'TXT', '"v=spf1 mx ip4:' . SERVER_IP . ' ~all"'),
+        $rr($domain . '.', 'TXT', '"' . spf_content($owner) . '"'),
         $rr('_dmarc.' . $domain . '.', 'TXT', '"v=DMARC1; p=quarantine; rua=mailto:postmaster@' . $domain . '"'),
         $rr('mail.' . $domain . '.', 'A', SERVER_IP),
-    ]]);
+    ];
+    if ($ipv6) $rrsets[] = $rr('mail.' . $domain . '.', 'AAAA', $ipv6);
+    pdns_api('/zones/' . $domain . '.', 'PATCH', ['rrsets' => $rrsets]);
     [$code, $dkim] = root_script('dkim-manager.sh', 'generate', $domain, 'mail');
     if ($code === 0 && str_starts_with($dkim, 'v=DKIM1')) pdns_publish_dkim($domain, 'mail', $dkim);
     root_script('sync-mail.sh');

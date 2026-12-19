@@ -50,4 +50,9 @@ if (is_dir('/etc/rspamd/local.d')) {
         run_cmd(['systemctl', 'reload-or-restart', 'rspamd']);
     }
 }
+/* IP management: keep the server's own detected IP(s) in the table, and keep
+   Postfix's per-IP transports in sync with which IPs are dedicated right now. */
+ensure_ip_seeded();
+sync_ip_transports();
+
 echo "OK\n";

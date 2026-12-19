@@ -123,3 +123,21 @@ route('save_settings', 'POST', true, function () {
     audit_log('save_settings', $name);
     return ['ok' => true];
 });
+
+route('save_dns', 'POST', true, function () {
+    $ns1 = trim(strtolower((string)($_POST['dns_ns1'] ?? '')), '. ');
+    $ns2 = trim(strtolower((string)($_POST['dns_ns2'] ?? '')), '. ');
+    $hm = trim((string)($_POST['dns_hostmaster'] ?? ''));
+    $hostRe = '/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/';
+    if ($ns1 !== '' && !preg_match($hostRe, $ns1)) fail(t('Nameserver 1 is not a valid hostname.'));
+    if ($ns2 !== '' && !preg_match($hostRe, $ns2)) fail(t('Nameserver 2 is not a valid hostname.'));
+    if ($hm !== '' && !filter_var($hm, FILTER_VALIDATE_EMAIL)) fail(t('Hostmaster email is not valid.'));
+    save_setting('dns_ns1', $ns1);
+    save_setting('dns_ns2', $ns2);
+    save_setting('dns_hostmaster', $hm);
+    settings(true);
+    $domains = q('SELECT name FROM mail_domains')->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($domains as $d) dns_repair_zone($d);
+    audit_log('save_dns', count($domains) . ' domains');
+    return ['ok' => true, 'repaired' => count($domains)];
+});

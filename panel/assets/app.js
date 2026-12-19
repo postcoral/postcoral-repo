@@ -181,19 +181,43 @@
     rows('#dns-body', list, r => `<tr><td dir="ltr">${esc(r.name)}</td><td><b>${esc(r.type)}</b></td><td>${r.ttl}</td><td><code>${esc(r.content)}</code></td><td class="actions">${r.type === 'SOA' ? '' : btn('dnsDelete', T('Delete'), { name: r.name, type: r.type }, 'danger')}</td></tr>`, 5);
   }
 
+  async function loadIps() {
+    const d = await api('list_ips');
+    const ownerOpts = owner => d.owners.map(o => `<option value="${o.id}" ${Number(owner) === o.id ? 'selected' : ''}>${esc(o.username)}</option>`).join('');
+    rows('#ips-body', d.ips, i => `<tr data-id="${i.id}">
+        <td dir="ltr"><b>${esc(i.address)}</b></td>
+        <td>IPv${i.version}</td>
+        <td><select name="kind"><option value="shared" ${i.kind === 'shared' ? 'selected' : ''}>${esc(T('Shared'))}</option><option value="dedicated" ${i.kind === 'dedicated' ? 'selected' : ''}>${esc(T('Dedicated'))}</option></select></td>
+        <td><select name="owner_id" ${i.kind === 'dedicated' ? '' : 'hidden'}>${ownerOpts(i.owner_id)}</select></td>
+        <td><label class="check"><input type="checkbox" name="active" ${i.active == 1 ? 'checked' : ''}> ${esc(T('Active'))}</label></td>
+        <td class="actions">${btn('saveIp', T('Save'), {}, 'primary')}${btn('deleteIp', T('Delete'), {}, 'danger')}</td>
+      </tr>`, 6);
+    $$('#ips-body select[name="kind"]').forEach(sel => sel.addEventListener('change', () => {
+      sel.closest('tr').querySelector('select[name="owner_id"]').hidden = sel.value !== 'dedicated';
+    }));
+  }
+
   function mailRecords(sets) {
     const find = (type, name, start) => sets.find(s => s.type === type && s.name === name && (!start || (s.records || []).some(r => r.content.includes(start))));
     return [
-      ['MX', find('MX', domain + '.')],
-      ['SPF', find('TXT', domain + '.', 'v=spf1')],
-      ['DKIM', find('TXT', 'mail._domainkey.' + domain + '.')],
-      ['DMARC', find('TXT', '_dmarc.' + domain + '.')]
+      ['MX', find('MX', domain + '.'), '@', 'MX'],
+      ['SPF', find('TXT', domain + '.', 'v=spf1'), '@', 'TXT'],
+      ['DKIM', find('TXT', 'mail._domainkey.' + domain + '.'), null, null],
+      ['DMARC', find('TXT', '_dmarc.' + domain + '.'), '_dmarc', 'TXT']
     ];
   }
+  const unquoteTxt = c => c && c.startsWith('"') && c.endsWith('"') ? c.slice(1, -1).replace(/\\"/g, '"') : (c || '');
 
   async function loadDkim() {
     const box = $('#dkim-box');
-    box.innerHTML = mailRecords(await dnsRecords()).map(([label, set]) => `<div><b>${label}</b> ${set ? pill(T('Published'), 'ok') : pill(T('Missing'), 'warn')}${set ? `<pre>${esc(set.name)}  ${esc(set.type)}\n${esc(set.records.map(r => r.content).join('\n'))}</pre>` : ''}</div>`).join('');
+    box.innerHTML = mailRecords(await dnsRecords()).map(([label, set, fname, ftype]) => {
+      const current = set ? set.records.map(r => r.content).join('\n') : '';
+      const edit = ftype ? `<form data-form="dnsSave" class="row wrap end" style="margin-top:6px">
+          <input type="hidden" name="name" value="${esc(fname)}"><input type="hidden" name="type" value="${esc(ftype)}"><input type="hidden" name="ttl" value="300">
+          <label class="grow">${esc(T('Value'))}<input name="content" value="${esc(unquoteTxt(current))}" dir="ltr" required></label>
+          <button class="btn sm">${esc(T('Save'))}</button></form>` : '';
+      return `<div><b>${label}</b> ${set ? pill(T('Published'), 'ok') : pill(T('Missing'), 'warn')}${set ? `<pre>${esc(set.name)}  ${esc(set.type)}\n${esc(current)}</pre>` : ''}${edit}</div>`;
+    }).join('');
   }
 
   /* ---------- domain DNS check and verification (shared by Domains and Deliverability) ---------- */
@@ -385,7 +409,7 @@
 
   const LOADERS = {
     dashboard: loadDashboard, domains: loadDomains, mailboxes: loadMailboxes, aliases: loadAliases, autoreply: loadAutoreply,
-    dns: loadDns, dkim: loadDkim, security: loadSecurity, ssl: loadSsl, antispam: loadSpam, fail2ban: loadF2b,
+    dns: loadDns, dkim: loadDkim, ips: loadIps, security: loadSecurity, ssl: loadSsl, antispam: loadSpam, fail2ban: loadF2b,
     automation: loadAutomation, migration: loadMigration, queue: loadQueue, services: loadServices, backups: loadBackups,
     accounts: loadAccounts, packages: loadPackages, deliverability: loadDeliverability
   };
@@ -488,6 +512,22 @@
     deleteAutoreply: el => confirmThen(T('Delete this auto reply?'), 'delete_autoreply', { scope: el.dataset.scope, target: el.dataset.target }),
     dnsDelete: el => confirmThen(T('Delete this DNS record?'), 'dns_delete', { zone: domain, name: el.dataset.name, type: el.dataset.type }),
     rotateDkim: () => confirmThen(T('Create a new DKIM key? The old one stops working.'), 'rotate_dkim', { domain }),
+    saveIp: async el => {
+      const tr = el.closest('tr');
+      await api('save_ip', {
+        id: tr.dataset.id,
+        kind: tr.querySelector('select[name="kind"]').value,
+        owner_id: tr.querySelector('select[name="owner_id"]').value,
+        active: tr.querySelector('input[name="active"]').checked ? '1' : '',
+      });
+      done(); loadIps();
+    },
+    deleteIp: el => confirmThen(T('Delete this IP address?'), 'delete_ip', { id: el.closest('tr').dataset.id }),
+    detectIpv6: async () => {
+      const r = await api('detect_ipv6');
+      done(r.found ? T('IPv6 address added') + ': ' + r.address : T('No IPv6 address found on this server.'));
+      loadIps();
+    },
     checkDelivery: async el => { el.disabled = true; try { await loadDeliverability(); } finally { el.disabled = false; } },
     verifyDomain: async el => {
       el.disabled = true;
@@ -606,6 +646,7 @@
     saveSecurity: async v => { await api('save_security', v); done(); reload(); },
     sslUpload: async (v, f) => { await api('ssl_upload', v); f.reset(); done(); reload(); },
     addSpamRule: async (v, f) => { await api('add_antispam', v); f.reset(); done(); reload(); },
+    addIp: async (v, f) => { await api('add_ip', v); f.reset(); done(); reload(); },
     addWebhook: async (v, f) => { await api('add_webhook', { ...v, events: checked('#hook-events') }); f.reset(); done(); reload(); },
     createKey: async (v, f) => {
       const d = await api('create_api_key', { ...v, scopes: checked('#key-scopes') });
@@ -618,7 +659,8 @@
     addMigration: async (v, f) => { await api('add_migration', { ...v, port: v.security === 'starttls' ? 143 : 993 }); f.reset(); done(); reload(); },
     saveAccount: async v => { await api('save_account', { ...v, domains: v.role === 'superadmin' ? [] : checked('#account-domains') }); done(); CLICK.newAccount(); reload(); },
     savePackage: async v => { await api('save_package', v); done(); CLICK.newPackage(); reload(); },
-    saveSettings: async (v, f) => { await api('save_settings', new FormData(f)); location.reload(); }
+    saveSettings: async (v, f) => { await api('save_settings', new FormData(f)); location.reload(); },
+    saveDns: async v => { const r = await api('save_dns', v); done(T('Saved, {n} domains repaired').replace('{n}', r.repaired)); }
   };
 
   document.addEventListener('click', e => {

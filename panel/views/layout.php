@@ -72,6 +72,7 @@ function icon(string $name, int $size = 18): string {
         'trash' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
         'search' => '<circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4 4"/>',
         'restart' => '<path d="M20 11a8 8 0 1 0-2.300 6"/><path d="M20 4v7h-7"/>',
+        'network' => '<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M12 12 6.6 17M12 12l5.4 5"/>',
     ];
     return '<svg class="ic" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';
 }

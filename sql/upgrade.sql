@@ -175,3 +175,18 @@ ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS verified_at TIMESTAMP WITH TIM
 -- installs are never locked out of a domain that already works.
 UPDATE mail_domains SET verified_at = NOW()
 WHERE verified_at IS NULL AND EXISTS (SELECT 1 FROM mail_users WHERE mail_users.domain_id = mail_domains.id);
+
+-- IP management: sending IPs (IPv4 and IPv6), assignable as shared (pooled,
+-- the default) or dedicated to one user/reseller, used for SPF and outbound
+-- sending. The server's own detected IPs are seeded in automatically.
+CREATE TABLE IF NOT EXISTS mail_ips (
+    id SERIAL PRIMARY KEY,
+    address VARCHAR(64) NOT NULL UNIQUE,
+    version SMALLINT NOT NULL CHECK (version IN (4, 6)),
+    kind VARCHAR(10) NOT NULL DEFAULT 'shared' CHECK (kind IN ('shared', 'dedicated')),
+    owner_id INTEGER REFERENCES panel_users(id) ON DELETE SET NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    auto_detected BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_mail_ips_owner ON mail_ips (owner_id) WHERE owner_id IS NOT NULL;

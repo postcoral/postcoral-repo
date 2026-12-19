@@ -645,6 +645,7 @@ write_map /etc/postfix/pgsql-virtual-domains.cf "SELECT 1 FROM mail_domains WHER
 write_map /etc/postfix/pgsql-virtual-mailboxes.cf "SELECT 1 FROM mail_users WHERE email = '%s' AND active = TRUE"
 write_map /etc/postfix/pgsql-virtual-aliases.cf "SELECT destination FROM mail_aliases WHERE source = '%s' AND active = TRUE"
 write_map /etc/postfix/pgsql-sender-logins.cf "SELECT email FROM mail_users WHERE email = '%s' AND active = TRUE UNION SELECT destination FROM mail_aliases WHERE source = '%s' AND active = TRUE"
+write_map /etc/postfix/pgsql-sender-transport.cf "SELECT 'smtp-ip' || i.id || ':' FROM mail_domains d JOIN panel_users u ON u.id = d.owner_id JOIN mail_ips i ON i.owner_id IN (d.owner_id, u.parent_id) AND i.kind = 'dedicated' AND i.active = TRUE WHERE ('%s' = d.name OR '%s' LIKE '%%@' || d.name) ORDER BY (i.owner_id = d.owner_id) DESC, random() LIMIT 1"
 touch /etc/postfix/sender_access
 postmap /etc/postfix/sender_access
 DBTYPE=$(postconf -h default_database_type 2>/dev/null || true)
@@ -663,7 +664,7 @@ postconf -e "myhostname = ${MAIL_HOST}" \
   'myorigin = $mydomain' \
   "mydestination = localhost" \
   "inet_interfaces = all" \
-  "inet_protocols = ipv4" \
+  "inet_protocols = all" \
   "message_size_limit = 52428800" \
   "mailbox_size_limit = 0" \
   "virtual_transport = lmtp:unix:private/dovecot-lmtp" \
@@ -671,6 +672,7 @@ postconf -e "myhostname = ${MAIL_HOST}" \
   "virtual_mailbox_maps = pgsql:/etc/postfix/pgsql-virtual-mailboxes.cf" \
   "virtual_alias_maps = pgsql:/etc/postfix/pgsql-virtual-aliases.cf" \
   "smtpd_sender_login_maps = pgsql:/etc/postfix/pgsql-sender-logins.cf" \
+  "sender_dependent_default_transport_maps = pgsql:/etc/postfix/pgsql-sender-transport.cf" \
   "smtpd_tls_cert_file = ${PF_CERT}" \
   "smtpd_tls_key_file = ${PF_KEY}" \
   "smtpd_tls_security_level = may" \

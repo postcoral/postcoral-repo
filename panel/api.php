@@ -8,7 +8,7 @@ function route(string $name, string $method, bool $superOnly, callable $fn): voi
     global $ROUTES;
     $ROUTES[$name] = [$method, $superOnly, $fn];
 }
-foreach (['mail', 'server', 'system', 'tools', 'hosting'] as $part) require __DIR__ . "/lib/api_$part.php";
+foreach (['mail', 'server', 'system', 'tools', 'hosting', 'ips'] as $part) require __DIR__ . "/lib/api_$part.php";
 
 $user = current_user();
 if (!$user) fail(t('Please sign in again.'), 401);

@@ -14,6 +14,16 @@
     <label class="check"><input type="checkbox" name="sea_background" value="1"<?= $s['sea_background'] === '1' ? ' checked' : '' ?>> <?= h(t('Sea coral background')) ?></label>
     <label><?= h(t('Default mailbox quota (MB)')) ?><input type="number" name="default_quota" min="64" value="<?= h($s['default_quota']) ?>"></label>
     <button class="btn primary"><?= h(t('Save settings')) ?></button></form>
+  <?php if ($super): [$defNs1, $defNs2] = dns_nameservers(); ?>
+  <form class="card stack" data-form="saveDns"><h3><?= h(t('Global nameservers')) ?></h3>
+    <p class="muted"><?= h(t('Shown in every domain\u2019s DNS section and used when a new domain is added. Saving this also repairs the nameservers and SOA record of every existing domain.')) ?></p>
+    <div class="row wrap">
+      <label class="grow"><?= h(t('Nameserver 1')) ?><input name="dns_ns1" dir="ltr" placeholder="<?= h($defNs1) ?>" value="<?= h($s['dns_ns1']) ?>"></label>
+      <label class="grow"><?= h(t('Nameserver 2')) ?><input name="dns_ns2" dir="ltr" placeholder="<?= h($defNs2) ?>" value="<?= h($s['dns_ns2']) ?>"></label>
+    </div>
+    <label><?= h(t('Hostmaster email (for the SOA record)')) ?><input name="dns_hostmaster" dir="ltr" placeholder="hostmaster@<?= h(MAIL_HOST) ?>" value="<?= h($s['dns_hostmaster']) ?>"></label>
+    <button class="btn primary"><?= h(t('Save and repair all domains')) ?></button></form>
+  <?php endif; ?>
   <div class="card stack"><h3><?= h(t('System')) ?></h3><div class="list">
     <div><span><?= h(t('Version')) ?></span><b><?= PC_VERSION ?></b></div>
     <div><span><?= h(t('Mail server')) ?></span><code><?= h(MAIL_HOST) ?></code></div>
