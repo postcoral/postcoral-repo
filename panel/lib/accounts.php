@@ -87,11 +87,13 @@ function check_domain_name(string $domain, int $accountId): void {
     }
 }
 
-/** A suspended account (or reseller) keeps receiving mail, but its mailboxes cannot sign in or send. */
+/** A domain is suspended either because an admin suspended it directly, or because
+ *  its owner account (or the owner's reseller) is inactive. Either way its mailboxes
+ *  keep receiving mail but cannot sign in or send. */
 function refresh_suspensions(): void {
     $changed = q('UPDATE mail_domains d SET suspended = s.value FROM (
-            SELECT m.id, EXISTS (SELECT 1 FROM panel_users u LEFT JOIN panel_users p ON p.id = u.parent_id
-                WHERE u.id = m.owner_id AND (NOT u.active OR (p.id IS NOT NULL AND NOT p.active))) AS value
+            SELECT m.id, (m.manual_suspend OR EXISTS (SELECT 1 FROM panel_users u LEFT JOIN panel_users p ON p.id = u.parent_id
+                WHERE u.id = m.owner_id AND (NOT u.active OR (p.id IS NOT NULL AND NOT p.active)))) AS value
             FROM mail_domains m) s
         WHERE s.id = d.id AND d.suspended <> s.value RETURNING d.id, d.suspended::int AS suspended')->fetchAll();
     foreach ($changed as $d) {

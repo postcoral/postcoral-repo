@@ -124,17 +124,42 @@ route('save_settings', 'POST', true, function () {
     return ['ok' => true];
 });
 
-route('save_dns', 'POST', true, function () {
-    $ns1 = trim(strtolower((string)($_POST['dns_ns1'] ?? '')), '. ');
-    $ns2 = trim(strtolower((string)($_POST['dns_ns2'] ?? '')), '. ');
-    $hm = trim((string)($_POST['dns_hostmaster'] ?? ''));
+route('save_dns', 'POST', true, function (array $in) {
+    $ns1 = trim(strtolower((string)($in['dns_ns1'] ?? '')), '. ');
+    $ns2 = trim(strtolower((string)($in['dns_ns2'] ?? '')), '. ');
+    $hm = trim((string)($in['dns_hostmaster'] ?? ''));
+    $selector = trim((string)($in['dkim_selector'] ?? ''));
+    $spfExtra = trim((string)($in['spf_extra'] ?? ''));
+    $spfOverride = trim((string)($in['spf_override'] ?? ''));
+    $dmarcTpl = trim((string)($in['dmarc_template'] ?? ''));
     $hostRe = '/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/';
     if ($ns1 !== '' && !preg_match($hostRe, $ns1)) fail(t('Nameserver 1 is not a valid hostname.'));
     if ($ns2 !== '' && !preg_match($hostRe, $ns2)) fail(t('Nameserver 2 is not a valid hostname.'));
     if ($hm !== '' && !filter_var($hm, FILTER_VALIDATE_EMAIL)) fail(t('Hostmaster email is not valid.'));
+    if ($selector !== '' && !preg_match('/^[a-z0-9]{1,32}$/i', $selector)) fail(t('DKIM selector may only contain letters and numbers.'));
+    if ($dmarcTpl !== '' && !str_contains($dmarcTpl, 'v=DMARC1')) fail(t('The DMARC record must start with v=DMARC1.'));
+    if ($spfExtra !== '') {
+        if (preg_match('/["\']/', $spfExtra)) fail(t('The extra SPF field should not contain quote marks.'));
+        if (preg_match('/\bv=spf1\b/i', $spfExtra) || preg_match('/(?:^|\s)[+\-~?]?all\b/i', $spfExtra)) {
+            fail(t('Paste only an extra mechanism here (like include:example.com), not a full SPF record - v=spf1 and ~all are added automatically.'));
+        }
+        $mechRe = '/^[+\-~?]?(?:a|mx|ptr)(?::[a-z0-9._-]+)?(?:\/[0-9]{1,3})?$|^[+\-~?]?(?:include|exists):[a-z0-9._-]+$|^[+\-~?]?ip4:[0-9.\/]+$|^[+\-~?]?ip6:[0-9a-f:\/]+$/i';
+        foreach (preg_split('/\s+/', $spfExtra) as $tok) {
+            if (!preg_match($mechRe, $tok)) fail(t('Not a valid SPF mechanism:') . ' ' . $tok);
+        }
+    }
+    if ($spfOverride !== '') {
+        if (!preg_match('/^v=spf1\b/i', $spfOverride)) fail(t('The full SPF record must start with v=spf1.'));
+        if (preg_match('/["\']/', $spfOverride)) fail(t('The SPF record should not contain quote marks.'));
+        if (mb_strlen($spfOverride) > 450) fail(t('That SPF record is too long.'));
+    }
     save_setting('dns_ns1', $ns1);
     save_setting('dns_ns2', $ns2);
     save_setting('dns_hostmaster', $hm);
+    save_setting('dkim_selector', $selector !== '' ? $selector : 'mail');
+    save_setting('spf_extra', $spfExtra);
+    save_setting('spf_override', $spfOverride);
+    save_setting('dmarc_template', $dmarcTpl !== '' ? $dmarcTpl : 'v=DMARC1; p=quarantine; rua=mailto:postmaster@{domain}');
     settings(true);
     $domains = q('SELECT name FROM mail_domains')->fetchAll(PDO::FETCH_COLUMN);
     foreach ($domains as $d) dns_repair_zone($d);

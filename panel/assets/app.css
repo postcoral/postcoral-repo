@@ -276,3 +276,7 @@ html.dark .fuel{background:linear-gradient(115deg,rgba(217,119,6,.22),var(--soli
   .lang select{max-width:96px}
   .hero-actions,.hero-actions .btn{width:100%}
 }
+
+/* Inline progress spinner, used while a backup or restore is running */
+.spinner{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--border,#d4d4d8);border-top-color:var(--accent,#0EA5E9);animation:pc-spin .8s linear infinite;flex:none}
+@keyframes pc-spin{to{transform:rotate(360deg)}}

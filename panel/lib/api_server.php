@@ -159,7 +159,11 @@ route('ssl_status', 'GET', true, function () {
     return ['certificates' => $out];
 });
 route('ssl_issue', 'POST', true, function () {
-    set_time_limit(240);
+    // Each host can now retry for a few minutes if DNS was only just pointed
+    // here (see web-config.sh issue_missing), and both hosts are checked in
+    // one call, so this must not be cut off partway through. nginx's own
+    // fastcgi_read_timeout for the panel is already generous enough.
+    set_time_limit(0);
     [, $log] = root_script('web-config.sh', 'issue');
     audit_log('ssl_issue', MAIL_HOST);
     return ['ok' => true, 'log' => $log];
@@ -216,6 +220,55 @@ route('run_restore', 'POST', true, function (array $in) {
 route('download_backup', 'GET', true, function () {
     $path = backup_path((string)($_GET['file'] ?? ''));
     audit_log('backup_download', basename($path));
+    header('Content-Type: application/x-tar');
+    header('Content-Disposition: attachment; filename="' . basename($path) . '"');
+    header('Content-Length: ' . filesize($path));
+    readfile($path);
+    exit;
+});
+
+/* ---------- per-user / per-reseller backups ---------- */
+const USER_BACKUP_DIR = '/opt/postcoral/backups/user';
+function user_backup_path(string $file): string {
+    $file = basename($file);
+    if (!preg_match('/^user_[A-Za-z0-9._-]+_[0-9_-]+\.tar$/', $file) || !is_file(USER_BACKUP_DIR . '/' . $file)) fail(t('Backup not found.'), 404);
+    return USER_BACKUP_DIR . '/' . $file;
+}
+route('list_user_backups', 'GET', true, function () {
+    $files = glob(USER_BACKUP_DIR . '/user_*.tar') ?: [];
+    rsort($files);
+    $accounts = q("SELECT username FROM panel_users WHERE role <> 'superadmin' ORDER BY username")->fetchAll(PDO::FETCH_COLUMN);
+    return [
+        'accounts' => $accounts,
+        'backups' => array_map(function ($f) {
+            $name = basename($f);
+            preg_match('/^user_(.+)_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})\.tar$/', $name, $m);
+            return ['name' => $name, 'username' => $m[1] ?? '', 'size' => round(filesize($f) / 1048576, 1) . ' MB', 'date' => date('Y-m-d H:i', filemtime($f))];
+        }, $files),
+    ];
+});
+route('run_user_backup', 'POST', true, function (array $in) {
+    set_time_limit(0);
+    $username = trim((string)($in['username'] ?? ''));
+    if (!preg_match('/^[a-zA-Z0-9._-]{3,64}$/', $username) || !q('SELECT 1 FROM panel_users WHERE username = ?', [$username])->fetchColumn()) {
+        fail(t('Account not found.'), 404);
+    }
+    [$code, $out] = root_script('backup-user.sh', $username);
+    if ($code !== 0) fail($out ?: t('Backup failed.'), 500);
+    audit_log('user_backup_create', $username);
+    return ['ok' => true];
+});
+route('run_user_restore', 'POST', true, function (array $in) {
+    set_time_limit(0);
+    $path = user_backup_path((string)($in['file'] ?? ''));
+    [$code, $out] = root_script('restore-user.sh', $path);
+    if ($code !== 0) fail($out ?: t('Restore failed.'), 500);
+    audit_log('user_restore', basename($path));
+    return ['ok' => true];
+});
+route('download_user_backup', 'GET', true, function () {
+    $path = user_backup_path((string)($_GET['file'] ?? ''));
+    audit_log('user_backup_download', basename($path));
     header('Content-Type: application/x-tar');
     header('Content-Disposition: attachment; filename="' . basename($path) . '"');
     header('Content-Length: ' . filesize($path));

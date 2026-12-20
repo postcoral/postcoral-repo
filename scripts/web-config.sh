@@ -129,7 +129,10 @@ panel_body() {
         try_files \$uri =404;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
-        fastcgi_read_timeout 600;
+        # Generous: the SSL/TLS page's "Get / renew certificates" button can
+        # run the certificate retry loop for both hosts one after another,
+        # worst case around 16 minutes if DNS is slow to settle.
+        fastcgi_read_timeout 1800;
         fastcgi_pass unix:${PHP_SOCK};
     }
 NG
@@ -262,7 +265,7 @@ apply_nginx() {
 }
 
 issue_missing() {
-  local host email_args=()
+  local host email_args=() any_missing=0
   if [[ "$ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
     email_args=(-m "$ADMIN_EMAIL")
   else
@@ -272,10 +275,66 @@ issue_missing() {
   for host in "$MAIL_HOST" "$WEBMAIL_HOST"; do
     if find_cert "$host"; then continue; fi
     echo "Requesting Let's Encrypt certificate for ${host}..."
-    certbot certonly --webroot -w "$ACME_ROOT" --cert-name "$host" -d "$host" \
-      --non-interactive --agree-tos --renew-with-new-domains "${email_args[@]}" \
-      || echo "WARNING: no certificate for ${host}. Check its DNS A record and port 80."
+    # DNS can take several minutes to be consistent everywhere (Let's Encrypt
+    # checks from several locations at once, not just one) if a record was
+    # only just pointed at this server, and nginx can take a moment to
+    # finish (re)loading right after apply_nginx. A first attempt right
+    # after install can fail even when DNS and port 80 are both fine.
+    # Retry with a growing wait before giving up and falling back to the
+    # self-signed cert: 15s, 30s, 45s, then 60s each - 10 attempts, about
+    # 8 minutes total. This deliberately runs BEFORE the install is reported
+    # complete (rather than only in a background retry afterwards), so a
+    # transient delay resolves itself while the admin is still watching the
+    # install, not as an SSL error on first login.
+    local ok=0 attempt wait out rate_limited=0
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+      if out=$(certbot certonly --webroot -w "$ACME_ROOT" --cert-name "$host" -d "$host" \
+        --non-interactive --agree-tos --renew-with-new-domains "${email_args[@]}" 2>&1); then
+        ok=1
+        break
+      fi
+      echo "$out"
+      # Let's Encrypt has several separate rate limits with very different
+      # cooldowns - e.g. 5 failed authorizations/hour for the same host, but
+      # also 5 real certificates/week for the exact same set of hostnames
+      # (the one heavy testing on one domain hits). Retrying cannot succeed
+      # until whichever window passes, so stop burning through attempts and
+      # say so plainly instead of waiting minutes for nothing. Every one of
+      # these messages links to Let's Encrypt's own rate-limits page, which
+      # is the one reliable thing to match on rather than guessing every
+      # possible wording.
+      if grep -qi 'too many failed authorizations\|too many certificates\|rateLimited\|letsencrypt\.org/docs/rate-limits' <<<"$out"; then
+        local retry_at
+        retry_at=$(sed -n 's/.*retry after \([0-9-]* [0-9:]*\) UTC.*/\1/p' <<<"$out" | head -n1)
+        if [[ -n "$retry_at" ]]; then
+          echo "WARNING: Let's Encrypt will not issue a new certificate for ${host} yet - this is their own limit, not a Postcoral problem. It says to try again after ${retry_at} UTC. Then run: sudo postcoral-ctl ssl"
+        else
+          echo "WARNING: Let's Encrypt is rate-limiting certificate requests for ${host} right now - this is their own limit, not a Postcoral problem. Wait a while, then run: sudo postcoral-ctl ssl"
+        fi
+        rate_limited=1
+        break
+      fi
+      if [[ "$attempt" -lt 10 ]]; then
+        wait=$((attempt * 15))
+        [[ "$wait" -gt 60 ]] && wait=60
+        echo "Attempt ${attempt} for ${host} failed, retrying in ${wait}s..."
+        sleep "$wait"
+      fi
+    done
+    if [[ "$ok" != 1 && "$rate_limited" != 1 ]]; then
+      echo "WARNING: no certificate for ${host} after 10 attempts. Check its DNS A record and port 80, then run: sudo postcoral-ctl ssl"
+      any_missing=1
+    fi
   done
+  # In the rare case DNS still hasn't settled even after the ~8-minute wait
+  # above, schedule one more automatic attempt a few minutes out as a last
+  # safety net, so the admin never has to run this by hand. Skipped on a rate
+  # limit (handled above), since retrying inside that hour cannot succeed.
+  if [[ "${any_missing:-0}" == 1 ]] && command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --on-active=5min --unit=postcoral-ssl-retry --collect \
+      --description="Postcoral: retry certificate issuance" \
+      "${BASE_DIR}/scripts/web-config.sh" issue >/dev/null 2>&1 || true
+  fi
 }
 
 use_cert_for_mail() {
@@ -298,10 +357,27 @@ if [[ "$MODE" == "issue" ]]; then
 fi
 use_cert_for_mail
 
+echo ""
+echo "=== SSL certificate status ==="
+# A certificate file existing on disk is not proof it actually works - nginx
+# could still be serving the wrong one, or it could be self-signed. Make an
+# actual HTTPS request and require it to be trusted (no -k), the same thing
+# a browser checks. --resolve points straight at this box over loopback, so
+# this works even before the outside world's DNS has caught up, and even on
+# hosts that cannot reach their own public IP from inside themselves.
+ssl_all_ok=1
 for h in "$MAIL_HOST" "$WEBMAIL_HOST"; do
-  if find_cert "$h"; then
-    echo "OK: https://${h} (HTTP redirects to HTTPS)"
+  if find_cert "$h" && curl -sS --max-time 10 --resolve "${h}:443:127.0.0.1" -o /dev/null "https://${h}/" 2>/dev/null; then
+    echo "OK: https://${h} is live with a trusted certificate - no warning in the browser."
   else
-    echo "PENDING: ${h} has no certificate yet. After fixing DNS run: postcoral-ctl ssl"
+    echo "NOT READY: https://${h} does not have a working certificate yet."
+    echo "  Once its DNS A record is correct, run: sudo postcoral-ctl ssl"
+    ssl_all_ok=0
   fi
 done
+if [[ "$ssl_all_ok" == 1 ]]; then
+  echo "SSL is fully working for both addresses. You can log in now with no certificate warning."
+else
+  echo "SSL is NOT fully ready yet - see the NOT READY line(s) above before logging in or sharing access."
+fi
+echo "==============================="

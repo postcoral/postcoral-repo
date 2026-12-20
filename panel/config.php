@@ -36,6 +36,7 @@ function setting_defaults(): array {
         'ip_allowlist' => '', 'send_limit_hour' => '200', 'default_quota' => '2048', 'password_min' => '10',
         'nextcloud_url' => '', 'backup_keep' => '14',
         'dns_ns1' => '', 'dns_ns2' => '', 'dns_hostmaster' => '',
+        'dkim_selector' => 'mail', 'spf_extra' => '', 'spf_override' => '', 'dmarc_template' => 'v=DMARC1; p=quarantine; rua=mailto:postmaster@{domain}',
     ];
 }
 
@@ -210,13 +211,26 @@ function pdns_publish_dkim(string $domain, string $selector, string $txt): void 
     ]]]);
 }
 
-/** The server's own global-scope IPv6 address, if it has one. Null if the box is IPv4-only. */
+/**
+ * The server's own global-scope IPv6 address, if it has one THAT ACTUALLY WORKS.
+ * Null if the box is IPv4-only, or if it has an address assigned but no real
+ * route to the internet over it - some hosting providers hand out an IPv6
+ * block without fully enabling it. Treating that as working IPv6 would
+ * publish an AAAA record that looks fine in DNS but cannot actually be
+ * reached, which makes Let's Encrypt (and anyone emailing this server) try
+ * IPv6 first and fail, even though IPv4 is completely fine. So an address is
+ * only reported here once outbound IPv6 connectivity is confirmed, not
+ * merely assigned.
+ */
 function server_ipv6(): ?string {
     static $ip = false;
     if ($ip === false) {
         $ip = null;
         [$code, $out] = run_cmd(['ip', '-6', '-o', 'addr', 'show', 'scope', 'global']);
-        if ($code === 0 && preg_match('/inet6\s+([0-9a-fA-F:]+)\/\d+/', $out, $m)) $ip = $m[1];
+        if ($code === 0 && preg_match('/inet6\s+([0-9a-fA-F:]+)\/\d+/', $out, $m)) {
+            $sock = @fsockopen('[2001:4860:4860::8888]', 53, $errno, $errstr, 3);
+            if ($sock) { fclose($sock); $ip = $m[1]; }
+        }
     }
     return $ip;
 }
@@ -252,11 +266,43 @@ function effective_ips(?int $ownerId): array {
 }
 
 /** The SPF record content for a domain: every IP it may actually send from (ip4 and ip6). */
+/** True if a value is safe to drop into the SPF record as-is (not a full record, not quoted). */
+function spf_extra_is_valid(string $extra): bool {
+    return $extra === '' || (!preg_match('/["\']/', $extra) && !preg_match('/\bv=spf1\b/i', $extra) && !preg_match('/(?:^|\s)[+\-~?]?all\b/i', $extra));
+}
+
 function spf_content(?int $ownerId = null): string {
+    // An admin who needs full control (a custom provider setup, a specific mechanism
+    // order, etc.) can replace the whole record instead of only adding one mechanism.
+    // When set, this is used exactly as typed and nothing below is auto-added.
+    $override = trim((string)setting('spf_override'));
+    if ($override !== '' && preg_match('/^v=spf1\b/i', $override)) return $override;
+
     $parts = ['v=spf1', 'mx'];
     foreach (effective_ips($ownerId) as $ip) $parts[] = ($ip['version'] == 6 ? 'ip6:' : 'ip4:') . $ip['address'];
+    $extra = trim((string)setting('spf_extra'));
+    // Defensive: if an older/unvalidated save left a full record (or anything
+    // with quotes) in here, drop it instead of nesting a broken double SPF
+    // record - save_dns validates new input, but this protects what is
+    // already stored until the admin re-saves a clean value.
+    if ($extra !== '' && spf_extra_is_valid($extra)) {
+        $parts[] = $extra;
+    }
     $parts[] = '~all';
     return implode(' ', $parts);
+}
+
+/** The DMARC record for a domain, from the admin's global template (Settings > Global DNS Record). */
+function dmarc_content(string $domain): string {
+    $tpl = trim((string)setting('dmarc_template')) ?: 'v=DMARC1; p=quarantine; rua=mailto:postmaster@{domain}';
+    return str_replace('{domain}', $domain, $tpl);
+}
+
+/** The DKIM selector used for new domains (Settings > Global DNS Record). Existing domains keep
+ *  whatever selector they already have stored in mail_domains.dkim_selector. */
+function dkim_selector_default(): string {
+    $s = trim((string)setting('dkim_selector'));
+    return preg_match('/^[a-z0-9]{1,32}$/i', $s) ? $s : 'mail';
 }
 
 /**
@@ -327,6 +373,10 @@ function dns_repair_zone(string $domain): void {
         [
             'name' => $domain . '.', 'type' => 'TXT', 'ttl' => 300, 'changetype' => 'REPLACE',
             'records' => [['content' => '"' . spf_content($owner ? (int)$owner : null) . '"', 'disabled' => false]],
+        ],
+        [
+            'name' => '_dmarc.' . $domain . '.', 'type' => 'TXT', 'ttl' => 300, 'changetype' => 'REPLACE',
+            'records' => [['content' => '"' . dmarc_content($domain) . '"', 'disabled' => false]],
         ],
     ];
     if ($ipv6) $rrsets[] = [

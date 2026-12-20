@@ -16,6 +16,7 @@
   const setCookie = (k, v) => { document.cookie = `${k}=${v};path=/;max-age=31536000;samesite=lax${location.protocol === 'https:' ? ';secure' : ''}`; };
   let domain = '';
   let domains = [];
+  let verifyOpen = '';
   let toastTimer;
 
   function toast(msg, isError) {
@@ -109,7 +110,7 @@
     empty('#domain-cards', domains.map(d => `<article class="card dcard" data-search="${esc(d.name + ' ' + (d.owner || ''))}">
       <header>${badge(d.name)}<div><h3 dir="ltr">${esc(d.name)}</h3>${d.suspended == 1 ? pill(T('Suspended'), 'bad') : pill(T('Active'), 'ok')} ${d.verified ? pill(T('DNS verified'), 'ok') : pill(T('DNS setup needed'), 'warn')} ${d.owner && ROLE !== 'user' ? `<span class="pill">${svg('user', 13)}${esc(d.owner)}</span>` : ''}</div></header>
       <div class="facts"><span>${svg('mail', 18)}<b>${d.mailbox_count}</b>${esc(T('Mailboxes'))}</span><span>${svg('alias', 18)}<b>${d.alias_count}</b>${esc(T('Aliases'))}</span><span>${svg('disk', 18)}<b dir="ltr">${size(Number(d.storage_mb))}</b>${esc(T('Storage'))}</span></div>
-      <footer>${btn('openDomain', T('Mailboxes'), { domain: d.name, to: '/mailboxes' }, 'primary')}${btn('openDomain', 'DNS', { domain: d.name, to: '/dns' })}${btn('openDomain', 'DKIM', { domain: d.name, to: '/dkim' })}${btn('openDomain', T('Check'), { domain: d.name, to: '/deliverability' })}${d.can_delete ? btn('deleteDomain', T('Delete'), { domain: d.name }, 'danger end') : ''}</footer></article>`).join(''));
+      <footer>${btn('openDomain', T('Mailboxes'), { domain: d.name, to: '/mailboxes' }, 'primary')}${btn('openDomain', 'DNS', { domain: d.name, to: '/dns' })}${!d.verified ? btn('openDomain', T('Deliverability'), { domain: d.name, to: '/deliverability' }) : ''}${btn('openDomain', d.verified ? T('Verified Domain') : T('Verify Domain'), { domain: d.name, to: '/verify' })}${d.can_delete ? btn('suspendDomain', d.manual_suspend == 1 ? T('Unsuspend') : T('Suspend'), { domain: d.name, suspend: d.manual_suspend == 1 ? '' : '1' }) : ''}${d.can_delete ? btn('deleteDomain', T('Delete'), { domain: d.name }, 'danger end') : ''}</footer></article>`).join(''));
   }
 
   const mailData = () => (domain ? api('list_mailboxes', undefined, { domain }) : Promise.resolve({ mailboxes: [], aliases: [] }));
@@ -197,27 +198,68 @@
     }));
   }
 
-  function mailRecords(sets) {
+  function mailRecords(sets, forDomain = domain, selector = (domains.find(x => x.name === forDomain)?.dkim_selector || 'mail')) {
     const find = (type, name, start) => sets.find(s => s.type === type && s.name === name && (!start || (s.records || []).some(r => r.content.includes(start))));
     return [
-      ['MX', find('MX', domain + '.'), '@', 'MX'],
-      ['SPF', find('TXT', domain + '.', 'v=spf1'), '@', 'TXT'],
-      ['DKIM', find('TXT', 'mail._domainkey.' + domain + '.'), null, null],
-      ['DMARC', find('TXT', '_dmarc.' + domain + '.'), '_dmarc', 'TXT']
+      ['MX', find('MX', forDomain + '.')],
+      ['SPF', find('TXT', forDomain + '.', 'v=spf1')],
+      ['DKIM', find('TXT', selector + '._domainkey.' + forDomain + '.')],
+      ['DMARC', find('TXT', '_dmarc.' + forDomain + '.')]
     ];
   }
   const unquoteTxt = c => c && c.startsWith('"') && c.endsWith('"') ? c.slice(1, -1).replace(/\\"/g, '"') : (c || '');
+  const cssName = s => s.replace(/[^a-z0-9]/gi, '_');
 
-  async function loadDkim() {
-    const box = $('#dkim-box');
-    box.innerHTML = mailRecords(await dnsRecords()).map(([label, set, fname, ftype]) => {
-      const current = set ? set.records.map(r => r.content).join('\n') : '';
-      const edit = ftype ? `<form data-form="dnsSave" class="row wrap end" style="margin-top:6px">
-          <input type="hidden" name="name" value="${esc(fname)}"><input type="hidden" name="type" value="${esc(ftype)}"><input type="hidden" name="ttl" value="300">
-          <label class="grow">${esc(T('Value'))}<input name="content" value="${esc(unquoteTxt(current))}" dir="ltr" required></label>
-          <button class="btn sm">${esc(T('Save'))}</button></form>` : '';
-      return `<div><b>${label}</b> ${set ? pill(T('Published'), 'ok') : pill(T('Missing'), 'warn')}${set ? `<pre>${esc(set.name)}  ${esc(set.type)}\n${esc(current)}</pre>` : ''}${edit}</div>`;
-    }).join('');
+  /* ---------- Verify Domain: one collapsed row per domain, DNS shown read-only to copy ---------- */
+  // Opening a row only reads the DNS zone (fast, local). The MX/SPF/DKIM/DMARC
+  // pass-or-fail check and the PTR/blacklist check are slower (real lookups
+  // against the public internet), so they only run when "Verify Domain" is
+  // pressed, not just from opening a row to look at the records.
+  function renderVerifyList() {
+    const list = $('#verify-list');
+    if (!list) return;
+    items('#verify-list', domains, d => {
+      const open = verifyOpen === d.name;
+      return `<div class="card verify-row" id="verify-row-${cssName(d.name)}">
+        <div class="row between mid" data-action="toggleVerify" data-domain="${esc(d.name)}" style="cursor:pointer">
+          <span dir="ltr"><b>${esc(d.name)}</b></span>
+          <span class="row mid"><span class="verify-pill">${d.verified ? pill(T('Verified'), 'ok') : pill(T('Needs setup'), 'warn')}</span><span class="muted" style="width:1em;text-align:center">${open ? '\u2212' : '+'}</span></span>
+        </div>
+        ${open ? `<div id="verify-body-${cssName(d.name)}" class="stack" style="margin-top:10px"><p class="muted">${esc(T('Loading…'))}</p></div>` : ''}
+      </div>`;
+    });
+    if (verifyOpen) loadVerifyBody(verifyOpen);
+  }
+
+  async function loadVerifyBody(name) {
+    const box = document.getElementById('verify-body-' + cssName(name));
+    if (!box) return;
+    try {
+      const dnsData = await api('dns_records', undefined, { zone: name });
+      const recordsHTML = mailRecords(dnsData.rrsets || [], name).map(([label, set]) => {
+        const current = set ? set.records.map(r => unquoteTxt(r.content)).join('\n') : '';
+        return `<div><b>${label}</b> ${set ? pill(T('Published'), 'ok') : pill(T('Missing'), 'warn')}${set ? `<pre dir="ltr">${esc(set.name)}  ${esc(set.type)}\n${esc(current)}</pre>${btn('copy', T('Copy'), { text: current }, 'sm')}` : ''}</div>`;
+      }).join('');
+      const d = domains.find(x => x.name === name);
+      box.innerHTML = `<p class="muted">${esc(T('Copy these into your DNS host (or use the DNS page if Postcoral hosts this domain\u2019s DNS). Once they are updated, press Verify Domain to check them.'))}</p>`
+        + recordsHTML
+        + `<div class="row wrap mid" style="margin-top:6px">${btn('repairDns', T('Repair DNS now'), { domain: name })}${btn('verifyDomain', d && d.verified ? T('Verified Domain') : T('Verify Domain'), { domain: name }, 'primary')}</div>`
+        + `<div id="verify-result-${cssName(name)}" class="stack" style="margin-top:10px"></div>`;
+    } catch (e) {
+      box.innerHTML = `<p class="muted">${esc(T('Could not load this domain\u2019s records. Try again.'))}</p>`;
+    }
+  }
+
+  async function loadGlobalDns() {
+    const sel = $('#dkim-rotate-domain');
+    if (!sel) return;
+    sel.innerHTML = domains.length ? domains.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') : `<option value="">${esc(T('No domains yet'))}</option>`;
+  }
+
+  async function loadVerify() {
+    const want = store.get('pc_verify_open');
+    if (want) { verifyOpen = want; store.set('pc_verify_open', ''); }
+    renderVerifyList();
   }
 
   /* ---------- domain DNS check and verification (shared by Domains and Deliverability) ---------- */
@@ -321,7 +363,13 @@
   const loadSpam = async () => rows('#spam-body', (await api('list_antispam')).rules, r => `<tr><td>${r.rule_type === 'allow' ? pill(T('Allow'), 'ok') : pill(T('Block'), 'bad')}</td><td dir="ltr">${esc(r.entry)}</td><td class="actions">${btn('deleteSpamRule', T('Delete'), { id: r.id }, 'danger')}</td></tr>`, 3);
   const loadF2b = async () => rows('#f2b-body', (await api('f2b_list')).bans, b => `<tr><td>${esc(b.jail)}</td><td><code>${esc(b.ip)}</code></td><td class="actions">${btn('unban', T('Unban'), { jail: b.jail, ip: b.ip })}</td></tr>`, 3);
   const loadQueue = async () => rows('#queue-body', (await api('queue_list')).queue, m => `<tr><td><code>${esc(m.queue_id)}</code></td><td dir="ltr">${esc(m.sender)}</td><td>${esc(m.queue_name)}</td><td class="actions">${btn('deleteQueued', T('Delete'), { id: m.queue_id }, 'danger')}</td></tr>`, 4);
-  const loadBackups = async () => rows('#backups-body', (await api('list_backups')).backups, b => `<tr><td><code>${esc(b.name)}</code></td><td>${esc(b.size)}</td><td>${esc(b.date)}</td><td class="actions"><a class="btn sm" href="/api.php?action=download_backup&file=${encodeURIComponent(b.name)}">${esc(T('Download'))}</a>${btn('restore', T('Restore'), { file: b.name }, 'danger')}</td></tr>`, 4);
+  const loadBackups = async () => {
+    rows('#backups-body', (await api('list_backups')).backups, b => `<tr><td><code>${esc(b.name)}</code></td><td>${esc(b.size)}</td><td>${esc(b.date)}</td><td class="actions"><a class="btn sm" href="/api.php?action=download_backup&file=${encodeURIComponent(b.name)}">${esc(T('Download'))}</a>${btn('restore', T('Restore'), { file: b.name }, 'danger')}</td></tr>`, 4);
+    const ub = await api('list_user_backups');
+    const sel = $('#user-backup-select');
+    if (sel) sel.innerHTML = ub.accounts.map(a => `<option>${esc(a)}</option>`).join('') || `<option value="">${esc(T('No accounts yet'))}</option>`;
+    rows('#user-backups-body', ub.backups, b => `<tr><td dir="ltr">${esc(b.username)}</td><td><code>${esc(b.name)}</code></td><td>${esc(b.size)}</td><td>${esc(b.date)}</td><td class="actions"><a class="btn sm" href="/api.php?action=download_user_backup&file=${encodeURIComponent(b.name)}">${esc(T('Download'))}</a>${btn('restoreUser', T('Restore'), { file: b.name }, 'danger')}</td></tr>`, 5);
+  };
 
   const LIMIT_NAMES = { max_users: 'User accounts', max_domains: 'Domains', max_mailboxes: 'Mailboxes', max_aliases: 'Aliases', storage_mb: 'Storage', send_per_day: 'Sent today' };
   const ROLE_NAMES = { superadmin: 'Administrator', reseller: 'Reseller', user: 'User' };
@@ -409,9 +457,9 @@
 
   const LOADERS = {
     dashboard: loadDashboard, domains: loadDomains, mailboxes: loadMailboxes, aliases: loadAliases, autoreply: loadAutoreply,
-    dns: loadDns, dkim: loadDkim, ips: loadIps, security: loadSecurity, ssl: loadSsl, antispam: loadSpam, fail2ban: loadF2b,
+    dns: loadDns, verify: loadVerify, ips: loadIps, security: loadSecurity, ssl: loadSsl, antispam: loadSpam, fail2ban: loadF2b,
     automation: loadAutomation, migration: loadMigration, queue: loadQueue, services: loadServices, backups: loadBackups,
-    accounts: loadAccounts, packages: loadPackages, deliverability: loadDeliverability
+    accounts: loadAccounts, packages: loadPackages, deliverability: loadDeliverability, global_dns: loadGlobalDns
   };
   const reload = () => LOADERS[PAGE]?.().catch(() => {});
 
@@ -467,6 +515,20 @@
     reload();
   };
   const drawerEmail = () => $('#drawer').dataset.email;
+  function backupStatus(text) {
+    const box = $('#backup-status');
+    if (!box) return;
+    box.hidden = !text;
+    const t = $('#backup-status-text');
+    if (t) t.textContent = text || '';
+  }
+  function sslStatus(text) {
+    const box = $('#ssl-status');
+    if (!box) return;
+    box.hidden = !text;
+    const t = $('#ssl-status-text');
+    if (t) t.textContent = text || '';
+  }
 
   const CLICK = {
     theme: el => {
@@ -490,7 +552,26 @@
       $('#totp-setup').hidden = false;
     },
     deleteDomain: el => confirmThen(`${T('Delete this domain, its mailboxes and all their mail?')} ${el.dataset.domain}`, 'delete_domain', { domain: el.dataset.domain }),
-    openDomain: el => { store.set('pc_domain', el.dataset.domain); location.href = el.dataset.to; },
+    suspendDomain: el => {
+      const suspending = !!el.dataset.suspend;
+      const go = async () => { await api('suspend_domain', { domain: el.dataset.domain, suspend: el.dataset.suspend }); done(); reload(); };
+      if (suspending) confirmThen(`${T('Suspend this domain? Its mailboxes will stop sending and signing in.')} ${el.dataset.domain}`, 'suspend_domain', { domain: el.dataset.domain, suspend: el.dataset.suspend });
+      else go();
+    },
+    openDomain: el => {
+      store.set('pc_domain', el.dataset.domain);
+      if (el.dataset.to === '/verify') store.set('pc_verify_open', el.dataset.domain);
+      location.href = el.dataset.to;
+    },
+    toggleVerify: el => { verifyOpen = verifyOpen === el.dataset.domain ? '' : el.dataset.domain; renderVerifyList(); },
+    repairDns: async el => {
+      el.disabled = true;
+      try {
+        await api('repair_dns', { domain: el.dataset.domain });
+        done(T('DNS records repaired.'));
+        await loadVerifyBody(el.dataset.domain);
+      } finally { el.disabled = false; }
+    },
     deleteAlias: el => confirmThen(T('Delete this alias?'), 'delete_alias', { id: el.dataset.id }),
     deleteMailbox: () => { const email = drawerEmail(); if (window.confirm(`${T('Delete this mailbox and all its mail?')} ${email}`)) api('delete_mailbox', { email }).then(() => { closeDrawer(); const c = $('#created'); if (c) c.hidden = true; done(); reload(); }); },
     resetWebmail2fa: () => confirmThen(T('Turn off webmail 2FA for this user?'), 'reset_webmail_2fa', { email: drawerEmail() }),
@@ -512,6 +593,11 @@
     deleteAutoreply: el => confirmThen(T('Delete this auto reply?'), 'delete_autoreply', { scope: el.dataset.scope, target: el.dataset.target }),
     dnsDelete: el => confirmThen(T('Delete this DNS record?'), 'dns_delete', { zone: domain, name: el.dataset.name, type: el.dataset.type }),
     rotateDkim: () => confirmThen(T('Create a new DKIM key? The old one stops working.'), 'rotate_dkim', { domain }),
+    rotateDkimFor: () => {
+      const sel = $('#dkim-rotate-domain');
+      if (!sel || !sel.value) return;
+      confirmThen(`${T('Create a new DKIM key? The old one stops working.')} ${sel.value}`, 'rotate_dkim', { domain: sel.value });
+    },
     saveIp: async el => {
       const tr = el.closest('tr');
       await api('save_ip', {
@@ -541,18 +627,56 @@
         else toast(T('Not yet — fix the records marked Fix, then try again.'), true);
         if ($('#deliver-box')) await loadDeliverability();
         if ($('#domain-setup') && !$('#domain-setup').hidden) await showDomainSetup(el.dataset.domain);
+        const resultBox = document.getElementById('verify-result-' + cssName(el.dataset.domain));
+        if (resultBox) {
+          // Update just this row's status and the result area in place, without
+          // re-fetching the records we already have on screen.
+          resultBox.innerHTML = checksHTML(r.checks.slice(0, 4)) + verifyBannerHTML(r, el.dataset.domain);
+          const pillHost = document.querySelector(`#verify-row-${cssName(el.dataset.domain)} .verify-pill`);
+          if (pillHost) pillHost.innerHTML = r.verified ? pill(T('Verified'), 'ok') : pill(T('Needs setup'), 'warn');
+          el.textContent = r.verified ? T('Verified Domain') : T('Verify Domain');
+        } else if ($('#verify-list')) {
+          verifyOpen = el.dataset.domain; renderVerifyList();
+        }
         if ($('#domain-cards')) await loadDomains();
       } finally { el.disabled = false; }
     },
-    issueSsl: async el => { el.disabled = true; try { const d = await api('ssl_issue', {}); window.alert(d.log || 'OK'); reload(); } finally { el.disabled = false; } },
+    issueSsl: async el => {
+      el.disabled = true;
+      sslStatus(T('Requesting certificates — this can take a few minutes if DNS just changed. Don\u2019t close this page.'));
+      try {
+        const d = await api('ssl_issue', {});
+        sslStatus('');
+        const warn = d.log && d.log.split('\n').find(l => l.includes('WARNING'));
+        done(warn ? warn.replace(/^WARNING:\s*/, '') : T('Certificates are up to date.'));
+        reload();
+      }
+      catch (e) { sslStatus(''); throw e; }
+      finally { el.disabled = false; }
+    },
     deleteSpamRule: el => confirmThen(T('Delete this rule?'), 'delete_antispam', { id: el.dataset.id }),
     unban: el => confirmThen(`${T('Unban this IP?')} ${el.dataset.ip}`, 'f2b_unban', { jail: el.dataset.jail, ip: el.dataset.ip }),
     unlockIp: async el => { await api('unlock_ip', { ip: el.dataset.ip }); done(); reload(); },
     flushQueue: async () => { await api('queue_flush', {}); done(); reload(); },
     deleteQueued: el => confirmThen(T('Delete this waiting email?'), 'queue_delete', { queue_id: el.dataset.id }),
     restartService: el => confirmThen(`${T('Restart this service?')} ${el.dataset.service}`, 'restart_service', { service: el.dataset.service }),
-    runBackup: async el => { el.disabled = true; toast(T('Backup started…')); try { await api('run_backup', {}); done(T('Backup finished')); reload(); } finally { el.disabled = false; } },
-    restore: el => confirmThen(`${T('Restore replaces current mail and settings. Continue?')} ${el.dataset.file}`, 'run_restore', { file: el.dataset.file }),
+    runBackup: async el => {
+      el.disabled = true; backupStatus(T('Backing up the full system — this can take a few minutes. Don\u2019t close this page.'));
+      try { await api('run_backup', {}); backupStatus(''); done(T('Backup finished')); reload(); }
+      catch (e) { backupStatus(''); throw e; } finally { el.disabled = false; }
+    },
+    restore: async el => {
+      if (!window.confirm(`${T('Restore replaces current mail and settings. Continue?')} ${el.dataset.file}`)) return;
+      backupStatus(T('Restoring the full system — this can take a few minutes. Don\u2019t close this page.'));
+      try { await api('run_restore', { file: el.dataset.file }); backupStatus(''); done(T('Restore finished')); reload(); }
+      catch (e) { backupStatus(''); throw e; }
+    },
+    restoreUser: async el => {
+      if (!window.confirm(`${T('Restore replaces this account\u2019s current domains and mail. Continue?')} ${el.dataset.file}`)) return;
+      backupStatus(T('Restoring this account — this can take a moment. Don\u2019t close this page.'));
+      try { await api('run_user_restore', { file: el.dataset.file }); backupStatus(''); done(T('Restore finished')); reload(); }
+      catch (e) { backupStatus(''); throw e; }
+    },
     editAccount: el => {
       const a = accounts.accounts.find(x => String(x.id) === el.dataset.id);
       if (!a) return;
@@ -647,6 +771,11 @@
     sslUpload: async (v, f) => { await api('ssl_upload', v); f.reset(); done(); reload(); },
     addSpamRule: async (v, f) => { await api('add_antispam', v); f.reset(); done(); reload(); },
     addIp: async (v, f) => { await api('add_ip', v); f.reset(); done(); reload(); },
+    runUserBackup: async (v, f) => {
+      backupStatus(T('Backing up this account — this can take a moment. Don\u2019t close this page.'));
+      try { await api('run_user_backup', v); backupStatus(''); done(T('Backup finished')); reload(); }
+      catch (e) { backupStatus(''); throw e; }
+    },
     addWebhook: async (v, f) => { await api('add_webhook', { ...v, events: checked('#hook-events') }); f.reset(); done(); reload(); },
     createKey: async (v, f) => {
       const d = await api('create_api_key', { ...v, scopes: checked('#key-scopes') });

@@ -39,9 +39,12 @@ page_head(t($PAGES[$page][0]), 'app');
       foreach ($PAGES as $id => $p):
           if ($id === 'account' || !can_open($p, $user)) continue;
           if ($p[2] !== $group): $group = $p[2]; ?><div class="sec"><?= h(t($group)) ?></div><?php endif; ?>
+          <?php if ($id === 'webmail'): ?>
+          <a class="nav" href="<?= h(webmail_url()) ?>" target="_blank" rel="noopener"><?= icon($p[1], 17) ?><span><?= h(t($p[0])) ?> ↗</span></a>
+          <?php else: ?>
           <a class="nav<?= $id === $page ? ' on' : '' ?>" href="<?= $id === 'dashboard' ? '/' : '/' . $id ?>"<?= $id === $page ? ' aria-current="page"' : '' ?>><?= icon($p[1], 17) ?><span><?= h(t($p[0])) ?></span></a>
+          <?php endif; ?>
       <?php endforeach; ?>
-      <a class="nav" href="<?= h(webmail_url()) ?>" target="_blank" rel="noopener"><?= icon('inbox', 17) ?><span><?= h(t('Webmail')) ?> ↗</span></a>
     </nav>
   </aside>
 

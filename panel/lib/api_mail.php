@@ -7,7 +7,7 @@ function owned_domain(array $user, string $domain): bool {
 }
 
 route('list_domains', 'GET', false, function (array $in, array $user) {
-    $rows = db()->query('SELECT d.id, d.name, d.owner_id, d.suspended::int AS suspended, d.verified_at, o.username AS owner,
+    $rows = db()->query('SELECT d.id, d.name, d.owner_id, d.dkim_selector, d.suspended::int AS suspended, d.manual_suspend::int AS manual_suspend, d.verified_at, o.username AS owner,
         (SELECT COUNT(*) FROM mail_users u WHERE u.domain_id = d.id) AS mailbox_count,
         (SELECT COUNT(*) FROM mail_aliases a WHERE a.domain_id = d.id) AS alias_count,
         (SELECT COALESCE(SUM(quota_mb), 0) FROM mail_users u WHERE u.domain_id = d.id) AS storage_mb
@@ -39,9 +39,10 @@ route('add_domain', 'POST', false, function (array $in, array $user) {
         if ($user['role'] === 'user' && !(account($user['id'])['package_id'] ?? null)) fail(t('Your account cannot add domains. Ask your administrator for a package.'), 403);
         check_domain_name($domain, $user['id']);
     }
-    $new = with_limit_lock(function () use ($domain, $owner) {
+    $selector = dkim_selector_default();
+    $new = with_limit_lock(function () use ($domain, $owner, $selector) {
         check_limit($owner, 'max_domains');
-        return q('INSERT INTO mail_domains (name, dkim_selector, owner_id) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING RETURNING id', [$domain, 'mail', $owner])->fetchColumn();
+        return q('INSERT INTO mail_domains (name, dkim_selector, owner_id) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING RETURNING id', [$domain, $selector, $owner])->fetchColumn();
     });
     if (!$new) fail(t('This domain already exists.'), 409);
     if ($owner) refresh_suspensions();
@@ -54,13 +55,13 @@ route('add_domain', 'POST', false, function (array $in, array $user) {
         $rr($domain . '.', 'SOA', dns_soa_content()),
         $rr($domain . '.', 'MX', '10 ' . MAIL_HOST . '.'),
         $rr($domain . '.', 'TXT', '"' . spf_content($owner) . '"'),
-        $rr('_dmarc.' . $domain . '.', 'TXT', '"v=DMARC1; p=quarantine; rua=mailto:postmaster@' . $domain . '"'),
+        $rr('_dmarc.' . $domain . '.', 'TXT', '"' . dmarc_content($domain) . '"'),
         $rr('mail.' . $domain . '.', 'A', SERVER_IP),
     ];
     if ($ipv6) $rrsets[] = $rr('mail.' . $domain . '.', 'AAAA', $ipv6);
     pdns_api('/zones/' . $domain . '.', 'PATCH', ['rrsets' => $rrsets]);
-    [$code, $dkim] = root_script('dkim-manager.sh', 'generate', $domain, 'mail');
-    if ($code === 0 && str_starts_with($dkim, 'v=DKIM1')) pdns_publish_dkim($domain, 'mail', $dkim);
+    [$code, $dkim] = root_script('dkim-manager.sh', 'generate', $domain, $selector);
+    if ($code === 0 && str_starts_with($dkim, 'v=DKIM1')) pdns_publish_dkim($domain, $selector, $dkim);
     root_script('sync-mail.sh');
     audit_log('add_domain', $domain);
     emit_event('domain.added', ['domain' => $domain]);
@@ -87,12 +88,29 @@ route('delete_domain', 'POST', false, function (array $in, array $user) {
     return ['ok' => true];
 });
 
+route('suspend_domain', 'POST', false, function (array $in, array $user) {
+    $domain = clean_domain($in['domain'] ?? '');
+    if (!$domain || !q('SELECT 1 FROM mail_domains WHERE name = ?', [$domain])->fetchColumn()) fail(t('Domain not found.'), 404);
+    if (!owned_domain($user, $domain)) fail(t('You do not manage this domain.'), 403);
+    $suspend = !empty($in['suspend']);
+    q('UPDATE mail_domains SET manual_suspend = ? WHERE name = ?', [$suspend, $domain]);
+    refresh_suspensions();
+    if ($suspend) {
+        foreach (q('SELECT u.email FROM mail_users u JOIN mail_domains d ON d.id = u.domain_id WHERE d.name = ?', [$domain])->fetchAll(PDO::FETCH_COLUMN) as $email) {
+            root_script('service-ctl.sh', 'kick', $email);
+        }
+    }
+    audit_log($suspend ? 'suspend_domain' : 'unsuspend_domain', $domain);
+    return ['ok' => true];
+});
+
 route('rotate_dkim', 'POST', false, function (array $in, array $user) {
     $domain = assert_domain_access($user, $in['domain'] ?? '');
     domain_id($domain);
-    [$code, $dkim] = root_script('dkim-manager.sh', 'generate', $domain, 'mail');
+    $selector = (string)q('SELECT dkim_selector FROM mail_domains WHERE name = ?', [$domain])->fetchColumn() ?: 'mail';
+    [$code, $dkim] = root_script('dkim-manager.sh', 'generate', $domain, $selector);
     if ($code !== 0 || !str_starts_with($dkim, 'v=DKIM1')) fail(t('DKIM key could not be created.'), 500);
-    pdns_publish_dkim($domain, 'mail', $dkim);
+    pdns_publish_dkim($domain, $selector, $dkim);
     audit_log('rotate_dkim', $domain);
     return ['ok' => true];
 });

@@ -25,19 +25,19 @@ page_hero('dashboard', $actions, t('Welcome') . ', ' . $user['username'], role_l
 <div class="tiles">
   <?php tile('/security', 'Security Center', '2FA and protection', 'shield', '#BE123C');
   tile('/dns', 'DNS Records', 'PowerDNS zones', 'dns', '#0891B2');
-  tile('/dkim', 'DKIM', 'Email signing', 'key', '#CA8A04');
+  tile('/verify', 'Verify Domain', 'MX, SPF, DKIM, DMARC', 'check', '#CA8A04');
   tile('/ssl', 'SSL / TLS', 'Certificates', 'lock', '#059669');
   tile('/antispam', 'Antispam', 'Allow and block', 'filter', '#EA580C');
   tile('/fail2ban', 'Fail2Ban', 'Banned IPs', 'ban', '#DC2626'); ?>
 </div>
 <h2><?= h(t('Server and smart tools')) ?></h2>
 <div class="tiles">
-  <?php tile('/deliverability', 'Deliverability', 'Inbox check', 'send', '#0284C7');
-  tile('/automation', 'Automation', 'n8n, Zapier, AI', 'zap', '#7C3AED');
+  <?php tile('/automation', 'Automation', 'n8n, Zapier, AI', 'zap', '#7C3AED');
   tile('/queue', 'Mail Queue', 'Waiting mail', 'queue', '#D97706');
   tile('/services', 'Services', 'Server health', 'pulse', '#16A34A');
-  tile('/backups', 'Backups', 'Daily 03:00', 'backup', '#475569');
-  tile('/settings', 'Settings / System', 'Logo and theme', 'gear', '#0F766E'); ?>
+  tile('/backups', 'Backups & Restore', 'Daily 03:00', 'backup', '#475569');
+  tile('/settings', 'Brand & System', 'Logo and theme', 'gear', '#0F766E');
+  tile('/global_dns', 'Global DNS Record', 'Nameservers, SPF, DKIM, DMARC', 'dns', '#0891B2'); ?>
 </div>
 <h2><?= h(t('Hosting and apps')) ?></h2>
 <div class="tiles">
@@ -52,8 +52,7 @@ page_hero('dashboard', $actions, t('Welcome') . ', ' . $user['username'], role_l
 <h2><?= h(t('DNS and tools')) ?></h2>
 <div class="tiles">
   <?php tile('/dns', 'DNS Records', 'PowerDNS zones', 'dns', '#0891B2');
-  tile('/dkim', 'DKIM', 'Email signing', 'key', '#CA8A04');
-  tile('/deliverability', 'Deliverability', 'Inbox check', 'send', '#0284C7');
+  tile('/verify', 'Verify Domain', 'MX, SPF, DKIM, DMARC', 'check', '#CA8A04');
   tile('/calendar', 'Calendar', 'Events and contacts', 'calendar', '#DB2777');
   if ($manager) {
       tile('/accounts', 'Accounts', 'Your users', 'users', '#7C3AED');

@@ -14,6 +14,25 @@ export DEBIAN_FRONTEND=noninteractive
 step() { echo ""; echo "==> $*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
+# unattended-upgrades (on by default on many cloud server images) can hold
+# the package manager's lock for a few minutes right after a server first
+# boots. Without this, an apt-get call made while that is happening fails
+# outright and can stop the whole install. Wait for the lock instead.
+wait_for_apt_lock() {
+  [[ "${PC_FAMILY:-}" == el ]] && return 0
+  command -v flock >/dev/null 2>&1 || return 0
+  local i=0
+  while ! flock -n 200; do
+    i=$((i + 1))
+    [[ "$i" -eq 1 ]] && echo "Waiting for another package manager process to finish (common right after a server first boots)..."
+    if [[ "$i" -gt 60 ]]; then
+      echo "WARNING: still waiting for the package manager lock after 5 minutes; continuing anyway."
+      return 0
+    fi
+    sleep 5
+  done 200>/var/lib/dpkg/lock-frontend
+}
+
 # shellcheck source=platform.sh
 source "$SRC/scripts/platform.sh"
 [[ "$PC_FAMILY" != unsupported ]] || die "Supported systems: ${PC_SUPPORTED}. This is ${OS_NAME}."
@@ -50,7 +69,9 @@ if systemctl is-active --quiet systemd-resolved && [[ ! -f /etc/systemd/resolved
   systemctl restart systemd-resolved
 fi
 install_deb() {
+  wait_for_apt_lock
   apt-get update -qq
+  wait_for_apt_lock
   apt-get install -y -qq debconf-utils curl gnupg ca-certificates unzip tar zstd jq openssl sudo cron
   debconf-set-selections <<PRE
 postfix postfix/mailname string ${MAIL_HOST}
@@ -62,8 +83,10 @@ PRE
     install -d -m 755 /etc/apt/keyrings
     curl -fsSL https://rspamd.com/apt-stable/gpg.key -o /etc/apt/keyrings/rspamd.asc
     echo "deb [signed-by=/etc/apt/keyrings/rspamd.asc] https://rspamd.com/apt-stable/ ${OS_CODENAME} main" > /etc/apt/sources.list.d/rspamd.list
+    wait_for_apt_lock
     apt-get update -qq
   fi
+  wait_for_apt_lock
   apt-get install -y -qq \
     postgresql postgresql-contrib \
     postfix postfix-pgsql \
@@ -81,10 +104,12 @@ PRE
     install -d -m 755 /etc/apt/keyrings
     if curl -fsSL "https://keys.openpgp.org/vks/v1/by-fingerprint/74FFC6D72B925A34B5D356BDF8A27B36A6E2EAE9" -o /etc/apt/keyrings/sogo.asc; then
       echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/sogo.asc] https://packages.sogo.nu/nightly/5/${OS_ID}/ ${OS_CODENAME} ${OS_CODENAME}" > "$list"
+      wait_for_apt_lock
       apt-get update -qq || true
       if ! apt-cache policy sogo | grep -q "packages.sogo.nu"; then
         echo "WARNING: the SOGo repository is not reachable. Using the ${OS_NAME} package instead."
         : > "$list"
+        wait_for_apt_lock
         apt-get update -qq
       fi
     else
@@ -93,6 +118,7 @@ PRE
   fi
   adaptor=$(apt-cache search --names-only 'gdl1-postgresql' | awk '{print $1}' | head -n 1)
   [[ -n "$adaptor" ]] || die "the SOGo PostgreSQL adaptor is not available for ${OS_NAME}"
+  wait_for_apt_lock
   apt-get install -y -qq --no-install-recommends sogo "$adaptor"
 }
 
@@ -162,7 +188,7 @@ if [[ "$PC_FAMILY" == el ]]; then install_el; else install_deb; fi
 
 # ---------------------------------------------------------------- files
 step "[3/10] Copying Postcoral files"
-mkdir -p "$BASE"/{panel/uploads,scripts,sql,cli,backups/full,ssl/custom}
+mkdir -p "$BASE"/{panel/uploads,scripts,sql,cli,backups/full,backups/user,ssl/custom}
 if [[ "$SRC" != "$BASE" ]]; then
   tar -C "$SRC/panel" --exclude=./.env.php --exclude=./uploads -cf - . | tar -C "$BASE/panel" --no-same-owner -xf -
   cp "$SRC"/scripts/*.sh "$BASE/scripts/"
@@ -697,6 +723,7 @@ step "Setting up sender rewriting (SRS) for forwarded mail"
 if [[ "$PC_FAMILY" == el ]]; then
   dnf install -y -q postsrsd || echo "WARNING: postsrsd is not available; forwarded mail may be rejected by Gmail/Yahoo as unauthenticated."
 else
+  wait_for_apt_lock
   apt-get install -y -qq postsrsd || echo "WARNING: postsrsd is not available; forwarded mail may be rejected by Gmail/Yahoo as unauthenticated."
 fi
 if [[ -f /etc/default/postsrsd ]]; then
@@ -870,14 +897,15 @@ chown -R "${WEB}:${WEB}" "$BASE/panel/uploads"
 chmod 755 "$BASE/panel/uploads"
 find "$BASE/panel/uploads" -type f -exec chmod 644 {} +
 # Backups are private to root and the panel
-chown "root:${WEB}" "$BASE/backups/full"
-chmod 750 "$BASE/backups/full"
+chown "root:${WEB}" "$BASE/backups/full" "$BASE/backups/user"
+chmod 750 "$BASE/backups/full" "$BASE/backups/user"
 find "$BASE/backups/full" -maxdepth 1 -type f -name 'postcoral_*.tar' -exec chown "root:${WEB}" {} + -exec chmod 640 {} +
+find "$BASE/backups/user" -maxdepth 1 -type f -name 'user_*.tar' -exec chown "root:${WEB}" {} + -exec chmod 640 {} +
 
 SUDO_TMP=$(mktemp)
 S="$BASE/scripts"
 cat > "$SUDO_TMP" <<SUDO
-${WEB} ALL=(root) NOPASSWD: ${S}/backup.sh, ${S}/restore.sh, ${S}/apply-ssl.sh, ${S}/dkim-manager.sh, ${S}/sync-antispam.sh, ${S}/sync-mail.sh, ${S}/service-ctl.sh, ${S}/web-config.sh
+${WEB} ALL=(root) NOPASSWD: ${S}/backup.sh, ${S}/restore.sh, ${S}/backup-user.sh, ${S}/restore-user.sh, ${S}/apply-ssl.sh, ${S}/dkim-manager.sh, ${S}/sync-antispam.sh, ${S}/sync-mail.sh, ${S}/service-ctl.sh, ${S}/web-config.sh
 ${WEB} ALL=(vmail) NOPASSWD: /usr/bin/php ${BASE}/cli/mailbox.php *
 SUDO
 visudo -cf "$SUDO_TMP" >/dev/null || die "sudoers check failed"

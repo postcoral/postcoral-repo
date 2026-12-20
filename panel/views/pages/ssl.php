@@ -1,4 +1,8 @@
 <?php page_hero('ssl', '<button type="button" class="btn primary" data-action="issueSsl">' . icon('lock', 16) . h(t('Get / renew certificates')) . '</button>'); ?>
+<div id="ssl-status" class="card row mid" style="margin-bottom:16px;gap:12px" hidden>
+  <span class="spinner" aria-hidden="true"></span>
+  <span id="ssl-status-text"></span>
+</div>
 <div class="card table"><div class="row between wrap"><h3><?= h(t('Certificates')) ?></h3></div>
   <table><thead><tr><th><?= h(t('Hostname')) ?></th><th><?= h(t('Status')) ?></th></tr></thead><tbody id="ssl-body"></tbody></table></div>
 <form class="card stack" data-form="sslUpload"><h3><?= h(t('Upload your own certificate (PEM)')) ?></h3>

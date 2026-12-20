@@ -95,14 +95,41 @@ function core_dns_checks(string $d): array {
     $add = function (string $name, string $state, string $found, string $fix = '') use (&$checks) {
         $checks[] = compact('name', 'state', 'found', 'fix');
     };
+    $row = q('SELECT owner_id, dkim_selector FROM mail_domains WHERE name = ?', [$d])->fetch();
+    $owner = $row && $row['owner_id'] !== null ? (int)$row['owner_id'] : null;
+    $selector = $row['dkim_selector'] ?? 'mail';
+
     $mx = array_map(fn($r) => rtrim(strtolower($r['target']), '.'), @dns_get_record($d, DNS_MX) ?: []);
     $add('MX', in_array(MAIL_HOST, $mx, true) ? 'pass' : 'fail', implode(', ', $mx), "$d. MX 10 " . MAIL_HOST . '.');
+
+    // SPF must actually authorize every IP Postcoral sends from for this domain's owner -
+    // a record that merely exists (e.g. one only covering some other mail provider) is not
+    // enough and must not show as a pass.
     $spf = first_with(txt_records($d), 'v=spf1');
-    $add('SPF', $spf !== '' ? 'pass' : 'fail', $spf, "$d. TXT \"v=spf1 mx ip4:" . SERVER_IP . ' ~all"');
-    $dkim = first_with(txt_records('mail._domainkey.' . $d), 'v=DKIM1');
-    $add('DKIM', $dkim !== '' ? 'pass' : 'fail', mb_strimwidth($dkim, 0, 60, '…'), t('Open DKIM and create a key, then publish it at your DNS provider.'));
+    $required = effective_ips($owner);
+    $missing = [];
+    foreach ($required as $ip) {
+        $mech = ($ip['version'] == 6 ? 'ip6:' : 'ip4:') . $ip['address'];
+        if (stripos($spf, $mech) === false) $missing[] = $mech;
+    }
+    if ($spf === '') {
+        $spfState = 'fail';
+        $spfFix = "$d. TXT \"" . spf_content($owner) . '"';
+    } elseif ($missing) {
+        $spfState = 'fail';
+        $spfFix = t('Your SPF record exists but does not authorize Postcoral to send for this domain. Add:') . ' ' . implode(' ', $missing)
+            . ' — ' . t('or replace it with:') . ' "' . spf_content($owner) . '"';
+    } else {
+        $spfState = 'pass';
+        $spfFix = '';
+    }
+    $add('SPF', $spfState, $spf, $spfFix);
+
+    $dkim = first_with(txt_records($selector . '._domainkey.' . $d), 'v=DKIM1');
+    $add('DKIM', $dkim !== '' ? 'pass' : 'fail', mb_strimwidth($dkim, 0, 60, '…'), t('Open Verify Domain and create a key, then publish it at your DNS provider.'));
+
     $dmarc = first_with(txt_records('_dmarc.' . $d), 'v=DMARC1');
-    $add('DMARC', $dmarc !== '' ? 'pass' : 'fail', $dmarc, "_dmarc.$d. TXT \"v=DMARC1; p=quarantine; rua=mailto:postmaster@$d\"");
+    $add('DMARC', $dmarc !== '' ? 'pass' : 'fail', $dmarc, "_dmarc.$d. TXT \"" . dmarc_content($d) . '"');
     return $checks;
 }
 
@@ -127,6 +154,13 @@ route('verify_domain', 'POST', false, function (array $in, array $user) {
     return ['ok' => true, 'ready' => $ready, 'verified' => $verified, 'checks' => $checks];
 });
 
+route('repair_dns', 'POST', false, function (array $in, array $user) {
+    $d = assert_domain_access($user, $in['domain'] ?? '');
+    dns_repair_zone($d);
+    audit_log('repair_dns', $d);
+    return ['ok' => true];
+});
+
 route('deliverability', 'GET', false, function (array $in, array $user) {
     $d = assert_domain_access($user, $_GET['domain'] ?? '');
     set_time_limit(60);
@@ -148,9 +182,27 @@ route('deliverability', 'GET', false, function (array $in, array $user) {
         }
         $add(t('Blocklists'), $listed ? 'fail' : ($unknown ? 'warn' : 'pass'), implode(', ', $listed ?: $unknown), t('Ask the blocklist to remove your IP.'));
     }
-    $sock = @fsockopen('gmail-smtp-in.l.google.com', 25, $no, $msg, 5);
-    $add(t('Outgoing port 25'), $sock ? 'pass' : 'fail', '', t('Ask your VPS provider to unblock outgoing port 25.'));
-    if ($sock) fclose($sock);
+    // A single target (e.g. only Gmail) can look "blocked" when it is really just that one
+    // provider filtering an unfamiliar IP, not your VPS provider blocking the port. Try a
+    // few large, stable mail providers and require an actual SMTP "220" greeting back - a
+    // bare TCP connect is not enough, since some hosts transparently proxy port 25 and
+    // accept the handshake without ever reaching a real mail server.
+    $via = '';
+    foreach (['gmail.com', 'outlook.com', 'yahoo.com'] as $probe) {
+        $mx = @dns_get_record($probe, DNS_MX) ?: [];
+        usort($mx, fn($a, $b) => $a['pri'] <=> $b['pri']);
+        foreach (array_slice($mx, 0, 2) as $rec) {
+            $host = rtrim((string)$rec['target'], '.');
+            if ($host === '') continue;
+            $sock = @fsockopen($host, 25, $no, $msg, 6);
+            if (!$sock) continue;
+            stream_set_timeout($sock, 6);
+            $banner = fgets($sock, 512);
+            fclose($sock);
+            if ($banner !== false && str_starts_with(trim($banner), '220')) { $via = $host; break 2; }
+        }
+    }
+    $add(t('Outgoing port 25'), $via !== '' ? 'pass' : 'fail', $via, t('Ask your VPS provider to unblock outgoing port 25.'));
     $sts = first_with(txt_records('_mta-sts.' . $d), 'v=STSv1');
     $add('MTA-STS', $sts !== '' ? 'pass' : 'warn', $sts, t('Optional. Not set up by Postcoral yet.'));
     $verifiedAt = q('SELECT verified_at FROM mail_domains WHERE name = ?', [$d])->fetchColumn();

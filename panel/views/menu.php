@@ -4,7 +4,9 @@ function pages(): array {
     return [
         'dashboard' => ['Dashboard', 'grid', '', 'all', '', '#E4573D'],
         'domains' => ['Domains', 'globe', 'Mail', 'all', 'Add domains and open their mailboxes and DNS.', '#0EA5E9'],
+        'verify' => ['Verify Domain', 'check', 'Mail', 'all', 'Confirm MX, SPF, DKIM and DMARC before creating mailboxes.', '#CA8A04'],
         'mailboxes' => ['Mailboxes', 'mail', 'Mail', 'all', 'Create email accounts and manage passwords and storage.', '#16A34A'],
+        'webmail' => ['Webmail', 'inbox', 'Mail', 'all', 'Open your inbox in SOGo.', '#16A34A'],
         'aliases' => ['Aliases', 'alias', 'Mail', 'all', 'Extra addresses that forward to real mailboxes.', '#6366F1'],
         'autoreply' => ['Auto Reply', 'reply', 'Mail', 'all', 'Answer incoming email automatically.', '#E4573D'],
         'calendar' => ['Calendar', 'calendar', 'Mail', 'all', 'Calendar and contacts on the web and on every phone.', '#DB2777'],
@@ -14,7 +16,6 @@ function pages(): array {
         'security' => ['Security Center', 'shield', 'Security', 'super', 'Protect the panel and the mailboxes.', '#BE123C'],
         'dns' => ['DNS Records', 'dns', 'Security', 'all', 'The DNS zone of the selected domain.', '#0891B2'],
         'ips' => ['IP Management', 'network', 'Security', 'super', 'Assign sending IPv4 and IPv6 addresses as shared or dedicated.', '#0E7490'],
-        'dkim' => ['DKIM & SPF', 'key', 'Security', 'all', 'Email signing, SPF, DMARC and MX records for your domain.', '#CA8A04'],
         'ssl' => ['SSL / TLS', 'lock', 'Security', 'super', 'Certificates for the panel, webmail and mail apps.', '#059669'],
         'antispam' => ['Antispam', 'filter', 'Security', 'super', 'Always block or always allow a sender.', '#EA580C'],
         'fail2ban' => ['Fail2Ban', 'ban', 'Security', 'super', 'IP addresses blocked after wrong passwords.', '#DC2626'],
@@ -23,8 +24,9 @@ function pages(): array {
         'migration' => ['Mail Migration', 'move', 'Smart tools', 'super', 'Copy old mail from another server.', '#4F46E5'],
         'queue' => ['Mail Queue', 'queue', 'Server', 'super', 'Mail that is waiting to be delivered.', '#D97706'],
         'services' => ['Services', 'pulse', 'Server', 'super', 'Health of every part of your mail server.', '#16A34A'],
-        'backups' => ['Backups', 'backup', 'Server', 'super', 'Daily backups of mail and databases.', '#475569'],
-        'settings' => ['Settings / System', 'gear', 'Server', 'super', 'Name, logo, theme and system information.', '#0F766E'],
+        'backups' => ['Backups & Restore', 'backup', 'Server', 'super', 'Back up or restore the full system, or one user or reseller.', '#475569'],
+        'settings' => ['Brand & System', 'gear', 'Settings', 'super', 'Name, logo, theme and system information.', '#0F766E'],
+        'global_dns' => ['Global DNS Record', 'dns', 'Settings', 'super', 'Default nameservers, SPF, DKIM selector, DMARC and MX used for new domains.', '#0891B2'],
         'account' => ['My account', 'user', '', 'all', 'Your password and two-step verification.', '#E4573D'],
     ];
 }
