@@ -60,6 +60,26 @@ printf 'SOGO_DB_PASS=%s\nSOGO_SOURCE=%s\nSTRICT_SENDER=%s\nSELINUX_PERMISSIVE=%s
 chmod 600 "$SETUP_ENV"
 
 # ---------------------------------------------------------------- packages
+step "Checking network and DNS"
+# Without working DNS, every package download below fails with a cryptic
+# "Could not resolve host" error that looks like a Postcoral problem but is
+# really the server itself not being able to reach the internet yet - often
+# because it has no nameserver configured at all (common on a brand new,
+# minimal cloud image). Catch that here with one clear message instead of
+# letting dnf/apt fail confusingly a few steps in, and make one safe,
+# temporary attempt to fix it for this install run.
+if ! getent hosts google.com >/dev/null 2>&1 && ! getent hosts cloudflare.com >/dev/null 2>&1; then
+  echo "DNS lookups are not working on this server yet."
+  if ! grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
+    echo "No nameserver is set in /etc/resolv.conf - adding a temporary one (1.1.1.1, 8.8.8.8) so this install can continue."
+    { echo "nameserver 1.1.1.1"; echo "nameserver 8.8.8.8"; } > /etc/resolv.conf
+  fi
+  if ! getent hosts google.com >/dev/null 2>&1 && ! getent hosts cloudflare.com >/dev/null 2>&1; then
+    die "This server cannot resolve domain names or reach the internet yet. This is a server/network setup issue, not Postcoral - check with your hosting provider that the network is up, then run this installer again."
+  fi
+  echo "DNS is working now."
+fi
+
 step "[1/10] Installing packages"
 # PowerDNS needs port 53, which systemd-resolved holds by default
 if systemctl is-active --quiet systemd-resolved && [[ ! -f /etc/systemd/resolved.conf.d/postcoral-dns.conf ]]; then
