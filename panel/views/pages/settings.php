@@ -20,7 +20,7 @@
     <div><span><?= h(t('Webmail')) ?></span><code><?= h(WEBMAIL_HOST) ?></code></div>
     <div><span>IP</span><code><?= h(SERVER_IP) ?></code></div></div>
     <p class="muted"><?= h(t('To update, run this on your server:')) ?></p>
-    <pre dir="ltr">curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/version2.2.0/update.sh | sudo PC_REF=version2.2.0 bash</pre></div>
+    <pre dir="ltr">curl -fsSL https://raw.githubusercontent.com/postcoral/postcoral-repo/version<?= PC_VERSION ?>/update.sh | sudo PC_REF=version<?= PC_VERSION ?> bash</pre></div>
 </div>
 <?php if ($super): ?>
 <a class="fuel" href="https://postcoral.com/fuel" target="_blank" rel="noopener">

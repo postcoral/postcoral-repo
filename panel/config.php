@@ -2,7 +2,7 @@
 require_once __DIR__ . '/.env.php';
 require_once __DIR__ . '/i18n.php';
 
-const PC_VERSION = '2.2.0';
+const PC_VERSION = '2.2.1';
 const PC_WEBHOOK_EVENTS = ['email.received', 'mailbox.created', 'mailbox.password_changed', 'mailbox.deleted', 'domain.added', 'security.login_blocked'];
 if (!defined('PC_SCRIPTS')) define('PC_SCRIPTS', '/opt/postcoral/scripts');
 if (!defined('PC_CLI')) define('PC_CLI', '/opt/postcoral/cli');
