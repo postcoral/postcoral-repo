@@ -179,7 +179,7 @@
   async function loadDns() {
     const list = [];
     (await dnsRecords()).forEach(s => (s.records || []).forEach(r => list.push({ ...s, content: r.content })));
-    rows('#dns-body', list, r => `<tr><td dir="ltr">${esc(r.name)}</td><td><b>${esc(r.type)}</b></td><td>${r.ttl}</td><td><code>${esc(r.content)}</code></td><td class="actions">${r.type === 'SOA' ? '' : btn('dnsDelete', T('Delete'), { name: r.name, type: r.type }, 'danger')}</td></tr>`, 5);
+    rows('#dns-body', list, r => `<tr><td dir="ltr">${esc(r.name)}</td><td><b>${esc(r.type)}</b></td><td>${r.ttl}</td><td><code dir="ltr">${esc(r.type === 'TXT' ? unquoteTxt(r.content) : r.content)}</code></td><td class="actions">${r.type === 'SOA' ? '' : btn('dnsDelete', T('Delete'), { name: r.name, type: r.type }, 'danger')}</td></tr>`, 5);
   }
 
   async function loadIps() {
@@ -207,7 +207,20 @@
       ['DMARC', find('TXT', '_dmarc.' + forDomain + '.')]
     ];
   }
-  const unquoteTxt = c => c && c.startsWith('"') && c.endsWith('"') ? c.slice(1, -1).replace(/\\"/g, '"') : (c || '');
+  // A TXT record longer than 255 bytes (a DKIM key, usually) is stored as
+  // several quoted segments one after another, e.g. "AAAA" "BBBB" - that is
+  // correct DNS zone syntax, and only means "the real value is AAAABBBB with
+  // nothing in between". Stripping only the outer two quotes left the inner
+  // quotes and the space between segments sitting in the middle of the key
+  // itself (...AAAA" "BBBB...), which is exactly the corrupted value another
+  // DNS host like Cloudflare would then reject when it was copied there. Pull
+  // out every quoted segment and join them with nothing in between instead.
+  const unquoteTxt = c => {
+    if (!c) return '';
+    const parts = c.match(/"(?:[^"\\]|\\.)*"/g);
+    if (!parts) return c;
+    return parts.map(p => p.slice(1, -1).replace(/\\"/g, '"')).join('');
+  };
   const cssName = s => s.replace(/[^a-z0-9]/gi, '_');
 
   /* ---------- Verify Domain: one collapsed row per domain, DNS shown read-only to copy ---------- */
